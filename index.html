@@ -80,7 +80,7 @@ const SUPABASE_URL='https://gmgssehclblksovsiwqo.supabase.co';
 const SUPABASE_KEY='sb_publishable_2Ws3QhOzVE9_7CPuBw0S-A_DL7oBi_P';
 function authDialog(){openModal(`<h3>Аккаунт PULSE</h3><p class="muted">Войди или создай аккаунт. Используй почту, к которой у тебя есть доступ. Не указывай чужие данные.</p><label>Имя для профиля</label><input id="authName" class="field" placeholder="Например, Алексей"><label>Электронная почта</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="name@example.com"><label>Пароль</label><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="Не менее 6 символов"><div class="row" style="margin-top:15px;flex-wrap:wrap"><button class="btn" onclick="signIn()">Войти</button><button class="btn secondary" onclick="signUp()">Создать аккаунт</button></div><p class="muted" id="authMessage" style="font-size:12px"></p>`)}
 function authMsg(t){const e=document.getElementById('authMessage');if(e)e.textContent=t}
-async function signIn(){const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||!password)return authMsg('Заполни почту и пароль.');const {error}=await supabase.auth.signInWithPassword({email,password});autauthMsg(error?error.message:'Вход выполнен.');
+async function signIn(){const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||!password)return authMsg('Заполни почту и пароль.');const {error}=await supabase.auth.signInWithPassword({email,password});authMsg(error?error.message:'Вход выполнен.');
 if(!error)closeModal()
 }
 
