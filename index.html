@@ -58,7 +58,12 @@ const defaultSchedule={
 'Ср':[{subject:'Казахский язык и литература',room:'227/327',time:'13:50'},{subject:'Казахский язык и литература',room:'227/327',time:'14:40'},{subject:'Английский язык',room:'219/309',time:'15:30'},{subject:'История Казахстана',room:'116',time:'16:20'},{subject:'История Казахстана',room:'116',time:'17:10'}],
 'Чт':[{subject:'Английский язык',room:'219/309',time:'14:00'},{subject:'Английский язык',room:'219/309',time:'14:50'},{subject:'Русский язык',room:'322',time:'15:40'},{subject:'Русская литература',room:'322',time:'16:30'},{subject:'Художественный труд',room:'',time:'17:20'},{subject:'Художественный труд',room:'',time:'18:10'}],
 'Пт':[{subject:'Казахский язык и литература',room:'227/327',time:'13:50'},{subject:'Казахский язык и литература',room:'227/327',time:'14:40'},{subject:'Информатика',room:'112/113',time:'15:30'},{subject:'Физкультура',room:'',time:'16:20'},{subject:'Математика',room:'313',time:'17:10'},{subject:'Математика',room:'313',time:'18:00'}]};
-const savedSchedule=JSON.parse(localStorage.getItem('pulseSchedule')||'null');
+let savedSchedule=null;
+try{
+savedSchedule=JSON.parse(localStorage.getItem('pulseSchedule')||'null');
+}catch(e){
+localStorage.removeItem('pulseSchedule');
+}
 let schedule=savedSchedule&&DAYS.some(d=>Array.isArray(savedSchedule[d])&&savedSchedule[d].length)?savedSchedule:defaultSchedule;
 let day=0,selectedChat='',board=[],gameScore=0,turn='X',tic=[],memoryTimer=null;
 function persist(){localStorage.setItem('pulseSchedule',JSON.stringify(schedule))}
