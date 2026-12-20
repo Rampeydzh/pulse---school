@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulse-v1';
+const CACHE_NAME = 'pulse-v2';
 
 const FILES_TO_CACHE = [
   './',
