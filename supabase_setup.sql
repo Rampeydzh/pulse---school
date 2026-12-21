@@ -716,6 +716,7 @@ begin insert into public.pulse_star_wallets(user_id,balance) values(new.id,1000)
 $$;
 drop trigger if exists pulse_init_star_wallet_after_profile on public.profiles;
 create trigger pulse_init_star_wallet_after_profile after insert on public.profiles for each row execute function public.pulse_init_star_wallet();
+revoke all on function public.pulse_init_star_wallet() from public,anon,authenticated;
 
 create table if not exists public.pulse_nft_inventory(id bigint generated always as identity primary key,user_id uuid not null unique references auth.users(id) on delete cascade,nft_code text not null default 'pulse-genesis-01',purchased_at timestamptz not null default now(),paid_stars integer not null default 1000 check(paid_stars=1000));
 alter table public.pulse_nft_inventory enable row level security;
