@@ -521,3 +521,93 @@ end;
 $$;
 revoke all on function public.pulse_direct_chat_partner(uuid) from public,anon;
 grant execute on function public.pulse_direct_chat_partner(uuid) to authenticated;
+
+
+
+-- PULSE messenger refresh: public avatars, gifts purchased with snowflakes, and game rankings.
+alter table public.profiles add column if not exists avatar_url text not null default '';
+grant update (avatar_url) on public.profiles to authenticated;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('pulse-avatars','pulse-avatars',true,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=true,file_size_limit=5242880,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+drop policy if exists pulse_avatar_public_read on storage.objects;
+create policy pulse_avatar_public_read on storage.objects for select using (bucket_id='pulse-avatars');
+drop policy if exists pulse_avatar_insert_own on storage.objects;
+create policy pulse_avatar_insert_own on storage.objects for insert to authenticated
+with check (bucket_id='pulse-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists pulse_avatar_update_own on storage.objects;
+create policy pulse_avatar_update_own on storage.objects for update to authenticated
+using (bucket_id='pulse-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text)
+with check (bucket_id='pulse-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+drop policy if exists pulse_avatar_delete_own on storage.objects;
+create policy pulse_avatar_delete_own on storage.objects for delete to authenticated
+using (bucket_id='pulse-avatars' and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+create table if not exists public.pulse_gift_transfers (
+ id bigint generated always as identity primary key,
+ sender_id uuid not null references auth.users(id) on delete cascade,
+ recipient_id uuid not null references auth.users(id) on delete cascade,
+ gift_code text not null check (gift_code in ('rose','heart','teddy','cake','star','diamond','rocket','trophy')),
+ snowflakes integer not null check (snowflakes > 0),
+ created_at timestamptz not null default now(),
+ check(sender_id <> recipient_id)
+);
+alter table public.pulse_gift_transfers enable row level security;
+drop policy if exists pulse_gifts_read_participants on public.pulse_gift_transfers;
+create policy pulse_gifts_read_participants on public.pulse_gift_transfers for select to authenticated
+using (sender_id=(select auth.uid()) or recipient_id=(select auth.uid()));
+grant select on public.pulse_gift_transfers to authenticated;
+
+create or replace function public.pulse_send_gift(target_user uuid, gift_code text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_cost integer; v_balance bigint; v_owner boolean;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if target_user is null or target_user=v_uid then raise exception 'Нельзя отправить подарок самому себе'; end if;
+ if not exists(select 1 from public.profiles where id=target_user) then raise exception 'Получатель не найден'; end if;
+ v_cost:=case gift_code when 'rose' then 15 when 'heart' then 25 when 'teddy' then 40 when 'cake' then 60 when 'star' then 80 when 'diamond' then 150 when 'rocket' then 250 when 'trophy' then 400 else null end;
+ if v_cost is null then raise exception 'Неизвестный подарок'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not coalesce(v_owner,false) then
+   update public.pulse_snowflake_wallets set balance=balance-v_cost,updated_at=now()
+   where user_id=v_uid and balance>=v_cost returning balance into v_balance;
+   if not found then raise exception 'Недостаточно снежинок'; end if;
+ end if;
+ insert into public.pulse_gift_transfers(sender_id,recipient_id,gift_code,snowflakes)
+ values(v_uid,target_user,gift_code,v_cost);
+ return jsonb_build_object('ok',true,'cost',v_cost,'balance',v_balance,'unlimited',coalesce(v_owner,false));
+end;
+$$;
+revoke all on function public.pulse_send_gift(uuid,text) from public,anon;
+grant execute on function public.pulse_send_gift(uuid,text) to authenticated;
+
+create table if not exists public.pulse_game_scores (
+ id bigint generated always as identity primary key,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ game_code text not null check (game_code in ('2048','tic','memory','snake','reaction','quiz','chess')),
+ score integer not null check (score between 0 and 10000000),
+ created_at timestamptz not null default now()
+);
+create index if not exists pulse_game_scores_leaderboard_idx on public.pulse_game_scores(game_code,score desc,created_at);
+alter table public.pulse_game_scores enable row level security;
+drop policy if exists pulse_game_scores_read_all on public.pulse_game_scores;
+create policy pulse_game_scores_read_all on public.pulse_game_scores for select to authenticated using (true);
+drop policy if exists pulse_game_scores_insert_self on public.pulse_game_scores;
+create policy pulse_game_scores_insert_self on public.pulse_game_scores for insert to authenticated with check (user_id=(select auth.uid()));
+grant select,insert on public.pulse_game_scores to authenticated;
+
+create or replace function public.pulse_direct_chat_partner(target_room uuid)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_result jsonb;
+begin
+ if v_uid is null or not public.pulse_can_access_chat_room(target_room) then raise exception 'Нет доступа к этому чату'; end if;
+ if not exists(select 1 from public.chat_rooms where id=target_room and room_type='direct') then raise exception 'Это не личный чат'; end if;
+ select jsonb_build_object('id',p.id,'display_name',p.display_name,'surname',p.surname,'avatar_id',p.avatar_id,'avatar_url',p.avatar_url,'role',p.role)
+ into v_result from public.chat_room_members m join public.profiles p on p.id=m.user_id
+ where m.room_id=target_room and m.user_id<>v_uid limit 1;
+ return v_result;
+end;
+$$;
+revoke all on function public.pulse_direct_chat_partner(uuid) from public,anon;
+grant execute on function public.pulse_direct_chat_partner(uuid) to authenticated;
