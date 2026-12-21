@@ -1110,6 +1110,8 @@ revoke all on function public.pulse_send_gift(uuid,text,text) from public,anon;
 grant execute on function public.pulse_send_gift(uuid,text,text) to authenticated;
 
 alter table public.pulse_nft_transfers add column if not exists paid_stars integer not null default 10000;
+alter table public.pulse_nft_inventory drop constraint if exists pulse_nft_inventory_paid_stars_check;
+alter table public.pulse_nft_inventory add constraint pulse_nft_inventory_paid_stars_check check (paid_stars between 1 and 100000);
 
 create or replace function public.pulse_buy_nft(p_nft_code text)
 returns jsonb language plpgsql security definer set search_path=public as $function$
