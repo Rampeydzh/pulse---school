@@ -1,0 +1,223 @@
+-- PULSE: complete Supabase schema and access policies
+-- Run once in Supabase Dashboard -> SQL Editor. Safe to re-run.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.classes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null default 'Ученик',
+  class_id uuid null references public.classes(id) on delete set null,
+  role text not null default 'student' check (role in ('student','admin')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.schedule_lessons (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  weekday integer not null check (weekday between 1 and 7),
+  lesson_number integer not null check (lesson_number between 1 and 12),
+  subject text not null,
+  room text,
+  starts_at time not null,
+  created_at timestamptz not null default now(),
+  unique (class_id, weekday, lesson_number)
+);
+
+create table if not exists public.homework (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  subject text not null,
+  task text not null,
+  due_date date,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid null references public.classes(id) on delete cascade,
+  title text not null,
+  body text not null,
+  is_published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.chat_rooms (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  room_type text not null check (room_type in ('class','school')),
+  class_id uuid null references public.classes(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  check ((room_type = 'class' and class_id is not null) or (room_type = 'school' and class_id is null))
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  room_id uuid not null references public.chat_rooms(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists schedule_lessons_class_day_idx on public.schedule_lessons(class_id, weekday, lesson_number);
+create index if not exists homework_class_due_idx on public.homework(class_id, due_date);
+create index if not exists announcements_created_idx on public.announcements(created_at desc);
+create index if not exists chat_rooms_class_idx on public.chat_rooms(class_id);
+create index if not exists messages_room_created_idx on public.messages(room_id, created_at);
+
+alter table public.classes enable row level security;
+alter table public.profiles enable row level security;
+alter table public.schedule_lessons enable row level security;
+alter table public.homework enable row level security;
+alter table public.announcements enable row level security;
+alter table public.chat_rooms enable row level security;
+alter table public.messages enable row level security;
+
+drop policy if exists "classes_read_public" on public.classes;
+create policy "classes_read_public" on public.classes
+for select to anon, authenticated using (true);
+
+drop policy if exists "profiles_read_self" on public.profiles;
+create policy "profiles_read_self" on public.profiles
+for select to authenticated using (id = auth.uid());
+
+drop policy if exists "profiles_insert_self" on public.profiles;
+create policy "profiles_insert_self" on public.profiles
+for insert to authenticated
+with check (id = auth.uid() and role = 'student' and class_id is null);
+
+drop policy if exists "profiles_update_self" on public.profiles;
+create policy "profiles_update_self" on public.profiles
+for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists "schedule_read_own_class" on public.schedule_lessons;
+create policy "schedule_read_own_class" on public.schedule_lessons
+for select to authenticated using (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.class_id = schedule_lessons.class_id)
+);
+
+drop policy if exists "schedule_admin_insert" on public.schedule_lessons;
+create policy "schedule_admin_insert" on public.schedule_lessons
+for insert to authenticated with check (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and p.class_id = schedule_lessons.class_id)
+);
+
+drop policy if exists "schedule_admin_update" on public.schedule_lessons;
+create policy "schedule_admin_update" on public.schedule_lessons
+for update to authenticated using (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and p.class_id = schedule_lessons.class_id)
+) with check (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and p.class_id = schedule_lessons.class_id)
+);
+
+drop policy if exists "schedule_admin_delete" on public.schedule_lessons;
+create policy "schedule_admin_delete" on public.schedule_lessons
+for delete to authenticated using (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and p.class_id = schedule_lessons.class_id)
+);
+
+drop policy if exists "homework_read_own_class" on public.homework;
+create policy "homework_read_own_class" on public.homework
+for select to authenticated using (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.class_id = homework.class_id)
+);
+
+drop policy if exists "homework_admin_insert" on public.homework;
+create policy "homework_admin_insert" on public.homework
+for insert to authenticated with check (
+  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin' and p.class_id = homework.class_id)
+);
+
+drop policy if exists "announcements_read_published" on public.announcements;
+create policy "announcements_read_published" on public.announcements
+for select to authenticated using (
+  is_published = true and (
+    class_id is null or exists (
+      select 1 from public.profiles p where p.id = auth.uid() and p.class_id = announcements.class_id
+    )
+  )
+);
+
+drop policy if exists "announcements_admin_insert" on public.announcements;
+create policy "announcements_admin_insert" on public.announcements
+for insert to authenticated with check (
+  exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+      and (announcements.class_id is null or p.class_id = announcements.class_id)
+  )
+);
+
+drop policy if exists "chat_rooms_read_available" on public.chat_rooms;
+create policy "chat_rooms_read_available" on public.chat_rooms
+for select to authenticated using (
+  room_type = 'school' or exists (
+    select 1 from public.profiles p where p.id = auth.uid() and p.class_id = chat_rooms.class_id
+  )
+);
+
+drop policy if exists "chat_rooms_admin_insert" on public.chat_rooms;
+create policy "chat_rooms_admin_insert" on public.chat_rooms
+for insert to authenticated with check (
+  exists (
+    select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'
+      and (chat_rooms.room_type = 'school' or p.class_id = chat_rooms.class_id)
+  )
+);
+
+drop policy if exists "messages_read_available_room" on public.messages;
+create policy "messages_read_available_room" on public.messages
+for select to authenticated using (
+  exists (
+    select 1 from public.chat_rooms r
+    left join public.profiles p on p.id = auth.uid()
+    where r.id = messages.room_id
+      and (r.room_type = 'school' or r.class_id = p.class_id)
+  )
+);
+
+drop policy if exists "messages_insert_as_self_in_available_room" on public.messages;
+create policy "messages_insert_as_self_in_available_room" on public.messages
+for insert to authenticated with check (
+  sender_id = auth.uid() and exists (
+    select 1 from public.chat_rooms r
+    left join public.profiles p on p.id = auth.uid()
+    where r.id = messages.room_id
+      and (r.room_type = 'school' or r.class_id = p.class_id)
+  )
+);
+
+grant usage on schema public to anon, authenticated;
+grant select on public.classes to anon, authenticated;
+grant select, insert on public.profiles to authenticated;
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
+grant select on public.schedule_lessons, public.homework, public.announcements, public.chat_rooms, public.messages to authenticated;
+grant insert, update, delete on public.schedule_lessons to authenticated;
+grant insert on public.homework, public.announcements, public.chat_rooms, public.messages to authenticated;
+
+-- Enable Supabase Realtime for live schedule, homework, announcements and chat.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'schedule_lessons'
+  ) then alter publication supabase_realtime add table public.schedule_lessons; end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'homework'
+  ) then alter publication supabase_realtime add table public.homework; end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'announcements'
+  ) then alter publication supabase_realtime add table public.announcements; end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+  ) then alter publication supabase_realtime add table public.messages; end if;
+end $$;
