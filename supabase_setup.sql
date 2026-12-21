@@ -959,3 +959,53 @@ grant execute on function public.pulse_transfer_nft(uuid,text,text) to authentic
 
 -- Allow receiving multiple copies of the same NFT.
 drop index if exists public.pulse_nft_inventory_user_code_uidx;
+
+
+-- Chat gift delivery: gift transfer and visible chat message are one transaction.
+create or replace function public.pulse_send_gift_in_chat(
+  target_user uuid,
+  gift_code text,
+  p_caption text,
+  p_room_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_result jsonb;
+  v_username text;
+  v_name text;
+  v_icon text;
+  v_caption text := left(trim(coalesce(p_caption, '')), 160);
+begin
+  if auth.uid() is null then raise exception 'Требуется вход'; end if;
+  if p_room_id is null or not public.pulse_can_access_chat_room(p_room_id) then
+    raise exception 'Нет доступа к этому чату';
+  end if;
+  if not exists (
+    select 1 from public.chat_rooms r
+    where r.id = p_room_id
+      and (
+        r.room_type = 'school'
+        or (r.class_id is not null and exists (
+          select 1 from public.profiles p where p.id = target_user and p.class_id = r.class_id
+        ))
+        or exists (select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = target_user)
+      )
+  ) then raise exception 'Получатель не состоит в этом чате'; end if;
+  v_result := public.pulse_send_gift(target_user, gift_code, v_caption);
+  select username into v_username from public.profiles where id = target_user;
+  v_name := case gift_code when 'rose' then 'Роза' when 'heart' then 'Сердце' when 'teddy' then 'Мишка' when 'cake' then 'Торт' when 'star' then 'Звезда' when 'diamond' then 'Алмаз' when 'rocket' then 'Ракета' when 'trophy' then 'Кубок' else 'Подарок' end;
+  v_icon := case gift_code when 'rose' then '🌹' when 'heart' then '❤️' when 'teddy' then '🧸' when 'cake' then '🎂' when 'star' then '⭐' when 'diamond' then '💎' when 'rocket' then '🚀' when 'trophy' then '🏆' else '🎁' end;
+  insert into public.messages(room_id, sender_id, body)
+  values (p_room_id, auth.uid(),
+    '🎁 Подарок для @' || coalesce(nullif(v_username, ''), 'пользователя') ||
+    ': ' || v_icon || ' ' || v_name ||
+    case when v_caption <> '' then ' — «' || v_caption || '»' else '' end);
+  return v_result;
+end;
+$function$;
+revoke all on function public.pulse_send_gift_in_chat(uuid, text, text, uuid) from public, anon;
+grant execute on function public.pulse_send_gift_in_chat(uuid, text, text, uuid) to authenticated;
