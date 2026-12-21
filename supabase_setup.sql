@@ -1009,3 +1009,68 @@ end;
 $function$;
 revoke all on function public.pulse_send_gift_in_chat(uuid, text, text, uuid) from public, anon;
 grant execute on function public.pulse_send_gift_in_chat(uuid, text, text, uuid) to authenticated;
+
+
+-- Telegram-style NFT gifts: buy a fresh collectible with stars and deliver it to another profile atomically.
+create or replace function public.pulse_send_nft_gift(
+  target_user uuid,
+  p_nft_code text,
+  p_caption text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_uid uuid := auth.uid();
+  v_owner boolean := false;
+  v_balance bigint;
+  v_caption text := left(trim(coalesce(p_caption, '')), 160);
+begin
+  if v_uid is null then raise exception 'Требуется вход в аккаунт'; end if;
+  if target_user is null or target_user = v_uid then raise exception 'Нельзя отправить подарок самому себе'; end if;
+  if p_nft_code not in ('genesis','ice','neon','royal','shadow','cosmic') then
+    raise exception 'Неизвестная NFT-карточка';
+  end if;
+  if not exists(select 1 from public.profiles where id = target_user) then
+    raise exception 'Получатель не найден';
+  end if;
+
+  select (role = 'owner') into v_owner from public.profiles where id = v_uid;
+  if not found then raise exception 'Профиль отправителя не найден'; end if;
+
+  if not coalesce(v_owner, false) then
+    insert into public.pulse_star_wallets(user_id, balance)
+    values(v_uid, 1000)
+    on conflict(user_id) do nothing;
+
+    update public.pulse_star_wallets
+       set balance = balance - 10000, updated_at = now()
+     where user_id = v_uid and balance >= 10000
+     returning balance into v_balance;
+
+    if not found then
+      raise exception 'Недостаточно звёзд: для подарка нужно 10 000 ⭐';
+    end if;
+  end if;
+
+  insert into public.pulse_nft_inventory(user_id, nft_code, paid_stars)
+  values(target_user, p_nft_code, 10000);
+
+  insert into public.pulse_nft_transfers(sender_id, recipient_id, nft_code, caption)
+  values(v_uid, target_user, p_nft_code, v_caption);
+
+  return jsonb_build_object(
+    'ok', true,
+    'nft_code', p_nft_code,
+    'recipient_id', target_user,
+    'cost', 10000,
+    'balance', v_balance,
+    'unlimited', coalesce(v_owner, false)
+  );
+end;
+$function$;
+
+revoke all on function public.pulse_send_nft_gift(uuid, text, text) from public, anon;
+grant execute on function public.pulse_send_nft_gift(uuid, text, text) to authenticated;
