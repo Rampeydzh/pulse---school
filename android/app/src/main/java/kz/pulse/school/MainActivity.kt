@@ -1,0 +1,144 @@
+package kz.pulse.school
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.view.WindowManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var container: FrameLayout
+    private lateinit var webView: WebView
+    private lateinit var offlineView: TextView
+
+    companion object {
+        private const val PULSE_URL = "https://rampeydzh.github.io/pulse---school/"
+        private const val PULSE_HOST = "rampeydzh.github.io"
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(8, 13, 24)
+        window.navigationBarColor = Color.rgb(8, 13, 24)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        container = FrameLayout(this)
+        container.setBackgroundColor(Color.rgb(8, 13, 24))
+
+        webView = WebView(this)
+        webView.setBackgroundColor(Color.rgb(8, 13, 24))
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadsImagesAutomatically = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            allowFileAccess = false
+            allowContentAccess = false
+            safeBrowsingEnabled = true
+            userAgentString = "$userAgentString PULSEAndroidApp/1.0"
+        }
+        android.webkit.CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, false)
+        }
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val uri = request.url
+                if (uri.scheme == "https" && uri.host == PULSE_HOST) return false
+                if (uri.scheme == "https" || uri.scheme == "http") {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        true
+                    } catch (_: Exception) {
+                        true
+                    }
+                }
+                return true
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request.isForMainFrame) showOffline()
+            }
+        }
+
+        offlineView = TextView(this).apply {
+            text = "Нет подключения к PULSE\n\nПроверь интернет и нажми здесь, чтобы повторить."
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            gravity = android.view.Gravity.CENTER
+            setPadding(36, 36, 36, 36)
+            setOnClickListener { loadPulse() }
+            visibility = View.GONE
+        }
+
+        container.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        container.addView(offlineView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(container)
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState)
+        } else {
+            loadPulse()
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) webView.goBack() else finish()
+            }
+        })
+    }
+
+    private fun loadPulse() {
+        offlineView.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        webView.loadUrl(PULSE_URL)
+    }
+
+    private fun showOffline() {
+        offlineView.visibility = View.VISIBLE
+        webView.visibility = View.GONE
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        webView.saveState(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        webView.apply {
+            stopLoading()
+            webChromeClient = null
+            webViewClient = WebViewClient()
+            destroy()
+        }
+        super.onDestroy()
+    }
+}
