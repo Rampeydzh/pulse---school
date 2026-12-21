@@ -293,3 +293,57 @@ revoke all on function public.pulse_is_admin() from public, anon;
 grant execute on function public.pulse_can_access_chat_room(uuid) to authenticated;
 grant execute on function public.pulse_current_class_id() to authenticated;
 grant execute on function public.pulse_is_admin() to authenticated;
+
+
+-- Seed the class groups listed on the school's public class pages.
+-- These are class names only; no unverified lesson times or subjects are inserted.
+insert into public.classes (name) values
+  ('1а'),
+  ('1б'),
+  ('1в'),
+  ('1г'),
+  ('1д'),
+  ('2а'),
+  ('2в'),
+  ('2г'),
+  ('2д'),
+  ('2е'),
+  ('2ж'),
+  ('3а'),
+  ('3б'),
+  ('3в'),
+  ('3г'),
+  ('3д'),
+  ('3е'),
+  ('4а'),
+  ('4б'),
+  ('4в'),
+  ('4г'),
+  ('4д'),
+  ('5а'),
+  ('5б'),
+  ('5в'),
+  ('5г'),
+  ('5Ж'),
+  ('6а'),
+  ('6б'),
+  ('6в'),
+  ('6г'),
+  ('7а'),
+  ('7б'),
+  ('7в'),
+  ('7г'),
+  ('8а'),
+  ('8б'),
+  ('8в'),
+  ('9а'),
+  ('9б'),
+  ('9в'),
+  ('9г'),
+  ('10а'),
+  ('10б'),
+  ('10в'),
+  ('11а'),
+  ('11б'),
+  ('11в')
+on conflict (name) do nothing;
