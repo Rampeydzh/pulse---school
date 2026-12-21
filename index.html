@@ -253,12 +253,24 @@ html,body{background:#0e1621}
 .tg-menu-list button{padding:13px;text-align:left;border:0;border-radius:11px;background:#202b36;color:#edf4fa}
 .modal{z-index:60}
 @media(min-width:761px){.app{border-left:1px solid #263746;border-right:1px solid #263746}}
+
+/* Clean top area: remove seasonal decoration and give the header room */
+body:before{display:none!important}
+#pulseSnow{display:none!important}
+.tg-header{min-height:62px;margin:8px 0 20px;padding:4px 2px;gap:14px}
+.tg-header .brand{padding-left:3px}
+.tg-header .brand h1{font-size:23px;letter-spacing:2.5px}
+.tg-header .top-actions{gap:10px}
+.tg-header .tg-icon{width:44px;height:44px;min-width:44px;border-radius:14px;display:grid;place-items:center;padding:0;font-size:20px}
+.tg-section-tabs{margin:0 0 17px;padding:4px 0 12px;gap:9px}
+.tg-section-tabs button{min-width:74px;padding:12px 10px;border-radius:15px}
+@media(max-width:420px){.tg-header{gap:10px;margin:8px 0 18px}.tg-header .brand h1{font-size:22px}.tg-header .tg-icon{width:42px;height:42px;min-width:42px}.tg-section-tabs{gap:8px}.tg-section-tabs button{min-width:72px}}
 </style>
 </head>
 <body>
 <div class="app">
 <header class="tg-header"><button class="tg-icon" onclick="openMoreMenu()" aria-label="Меню">☰</button><div class="brand"><div><h1>PULSE</h1><small id="appStatus">online</small></div></div><div class="top-actions"><button class="tg-icon" onclick="focusChatSearch()" aria-label="Поиск">⌕</button><button class="tg-icon" onclick="openNewDirectChat()" aria-label="Новое сообщение">✎</button></div></header>
-<div class="hero winter-hero"><div class="winter-mark" aria-hidden="true">⭐ ✦ ⭐</div><div class="hero-row"><div><div class="eyebrow">ЗИМНЕЕ ОБНОВЛЕНИЕ · PULSE</div><h2 id="greeting">Всё под контролем.</h2><p id="heroSub">Расписание, задания и общение — в одном месте.</p></div><div class="pill" id="classPill">5Ж</div></div><div class="winter-foot">✨ Хорошего зимнего дня!</div></div>
+<span id="classPill" hidden>5Ж</span>
 <nav class="tabs tg-section-tabs"><button data-tab="lessons" onclick="switchTab('lessons')"><span>▦</span>Уроки</button><button class="active" data-tab="chats" onclick="switchTab('chats')"><span>◌</span>Чаты</button><button data-tab="games" onclick="switchTab('games')"><span>▣</span>Игры</button><button data-tab="tree" onclick="switchTab('tree')"><span>🎄</span>Ёлка</button><button data-tab="news" onclick="switchTab('news')"><span>◈</span>Новости</button><button data-tab="profile" onclick="switchTab('profile')"><span>●</span>Профиль</button></nav>
 <section class="section" id="lessons">
 <div class="section-head"><h2>Расписание</h2><button class="ghost" onclick="openClass()">Класс: <b id="classLabel">5Ж</b>⌄</button></div>
