@@ -611,3 +611,74 @@ end;
 $$;
 revoke all on function public.pulse_direct_chat_partner(uuid) from public,anon;
 grant execute on function public.pulse_direct_chat_partner(uuid) to authenticated;
+
+
+
+-- Online chess between classmates.
+create table if not exists public.pulse_chess_matches (
+ id uuid primary key default gen_random_uuid(),
+ white_user_id uuid not null references auth.users(id) on delete cascade,
+ black_user_id uuid not null references auth.users(id) on delete cascade,
+ fen text not null default 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+ pgn text not null default '',
+ turn text not null default 'w' check(turn in ('w','b')),
+ status text not null default 'pending' check(status in ('pending','active','finished','rejected')),
+ winner_id uuid references auth.users(id) on delete set null,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ check(white_user_id<>black_user_id),check(char_length(fen)<=300),check(char_length(pgn)<=12000)
+);
+alter table public.pulse_chess_matches enable row level security;
+drop policy if exists pulse_chess_matches_read_participants on public.pulse_chess_matches;
+create policy pulse_chess_matches_read_participants on public.pulse_chess_matches
+for select to authenticated using (white_user_id=(select auth.uid()) or black_user_id=(select auth.uid()));
+grant select on public.pulse_chess_matches to authenticated;
+create or replace function public.pulse_create_chess_match(target_user uuid)
+returns uuid language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_id uuid;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if target_user is null or target_user=v_uid then raise exception 'Выбери другого игрока'; end if;
+ if not exists(select 1 from public.profiles where id=target_user) then raise exception 'Игрок не найден'; end if;
+ insert into public.pulse_chess_matches(white_user_id,black_user_id) values(v_uid,target_user) returning id into v_id;
+ return v_id;
+end;
+$$;
+revoke all on function public.pulse_create_chess_match(uuid) from public,anon;
+grant execute on function public.pulse_create_chess_match(uuid) to authenticated;
+create or replace function public.pulse_respond_chess_match(match_id uuid, accept boolean)
+returns boolean language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_status text;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ update public.pulse_chess_matches set status=case when accept then 'active' else 'rejected' end,updated_at=now()
+ where id=match_id and black_user_id=v_uid and status='pending' returning status into v_status;
+ if not found then raise exception 'Приглашение не найдено или уже обработано'; end if;
+ return accept;
+end;
+$$;
+revoke all on function public.pulse_respond_chess_match(uuid,boolean) from public,anon;
+grant execute on function public.pulse_respond_chess_match(uuid,boolean) to authenticated;
+create or replace function public.pulse_chess_update(match_id uuid, p_fen text, p_pgn text, p_turn text, p_status text, p_winner uuid default null)
+returns boolean language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_match public.pulse_chess_matches%rowtype;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if char_length(coalesce(p_fen,''))>300 or char_length(coalesce(p_pgn,''))>12000 then raise exception 'Слишком длинная запись партии'; end if;
+ if p_turn not in ('w','b') or p_status not in ('active','finished') then raise exception 'Некорректное состояние партии'; end if;
+ select * into v_match from public.pulse_chess_matches where id=match_id for update;
+ if not found or v_match.status<>'active' then raise exception 'Партия недоступна'; end if;
+ if (v_match.turn='w' and v_match.white_user_id<>v_uid) or (v_match.turn='b' and v_match.black_user_id<>v_uid) then raise exception 'Сейчас ход другого игрока'; end if;
+ if p_turn=v_match.turn then raise exception 'Передача хода не выполнена'; end if;
+ if p_winner is not null and p_winner not in (v_match.white_user_id,v_match.black_user_id) then raise exception 'Некорректный победитель'; end if;
+ update public.pulse_chess_matches set fen=p_fen,pgn=p_pgn,turn=p_turn,status=p_status,winner_id=p_winner,updated_at=now() where id=match_id;
+ return true;
+end;
+$$;
+revoke all on function public.pulse_chess_update(uuid,text,text,text,text,uuid) from public,anon;
+grant execute on function public.pulse_chess_update(uuid,text,text,text,text,uuid) to authenticated;
+do $$ begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='pulse_chess_matches') then
+  alter publication supabase_realtime add table public.pulse_chess_matches;
+ end if;
+end $$;
