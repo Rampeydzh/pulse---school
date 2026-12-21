@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulse-v7';
+const CACHE_NAME = 'pulse-v8';
 
 const APP_FILES = [
   './',
