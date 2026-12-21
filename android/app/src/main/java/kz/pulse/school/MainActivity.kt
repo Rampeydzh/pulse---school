@@ -1,9 +1,11 @@
 package kz.pulse.school
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
-import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -16,16 +18,26 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
     private lateinit var container: FrameLayout
     private lateinit var webView: WebView
     private lateinit var offlineView: TextView
+    private var fcmToken: String? = null
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     companion object {
         private const val PULSE_URL = "https://rampeydzh.github.io/pulse---school/"
         private const val PULSE_HOST = "rampeydzh.github.io"
+        private const val CHANNEL_ID = "pulse_messages"
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -34,6 +46,9 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.rgb(8, 13, 24)
         window.navigationBarColor = Color.rgb(8, 13, 24)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        requestNotificationPermission()
+        createNotificationChannel()
+        loadFcmToken()
 
         container = FrameLayout(this)
         container.setBackgroundColor(Color.rgb(8, 13, 24))
@@ -51,7 +66,7 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = false
             allowContentAccess = false
             safeBrowsingEnabled = true
-            userAgentString = "$userAgentString PULSEAndroidApp/1.0"
+            userAgentString = "$userAgentString PULSEAndroidApp/1.1"
         }
         android.webkit.CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -71,6 +86,11 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                fcmToken?.let { pushTokenToPage(it) }
             }
 
             override fun onReceivedError(
@@ -114,6 +134,48 @@ class MainActivity : AppCompatActivity() {
                 if (webView.canGoBack()) webView.goBack() else finish()
             }
         })
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                CHANNEL_ID,
+                "Сообщения PULSE",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Новые сообщения в школьных чатах PULSE"
+            }
+            getSystemService(android.app.NotificationManager::class.java)
+                .createNotificationChannel(channel)
+        }
+    }
+
+    private fun loadFcmToken() {
+        if (FirebaseApp.getApps(this).isEmpty()) return
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                fcmToken = token
+                if (::webView.isInitialized) pushTokenToPage(token)
+            }
+    }
+
+    private fun pushTokenToPage(token: String) {
+        if (!::webView.isInitialized) return
+        val safeToken = JSONObject.quote(token)
+        webView.evaluateJavascript(
+            "window.PULSE_FCM_TOKEN = $safeToken; " +
+                "if (typeof window.pulseRegisterPushToken === 'function') window.pulseRegisterPushToken();",
+            null
+        )
     }
 
     private fun loadPulse() {
