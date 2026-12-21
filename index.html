@@ -40,6 +40,42 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;back
 .gift-info{border-color:#6c5a86;background:linear-gradient(130deg,#292440,#17243a)}
 @media(max-width:360px){.profile-stats{gap:5px}.profile-stats>div{padding:10px 4px}.profile-stats small{font-size:9px}}
 
+
+/* Mobile layout containment: prevent page-wide horizontal overflow */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+.app{width:100%;max-width:760px;min-width:0;margin-inline:auto}
+.app>*{max-width:100%;min-width:0}
+header,.hero,.section,.card,.section-head,.row{min-width:0;max-width:100%}
+.brand{min-width:0;flex:1}
+.brand>div:last-child{min-width:0}
+.top-actions{flex:none}
+.hero-row{min-width:0;align-items:flex-start}
+.hero-row>div:first-child{min-width:0;flex:1}
+.hero-row h2,.hero-row p{overflow-wrap:anywhere}
+.section-head{flex-wrap:wrap}
+.section-head>h2{min-width:0}
+.section-head>.ghost{max-width:100%;white-space:normal}
+.tabs{width:100%;max-width:100%;overscroll-behavior-x:contain}
+.tabs button{flex:0 0 auto;min-width:66px}
+.daybar{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.daybar button{flex:1 0 42px;min-width:42px}
+.lesson{min-width:0}
+.lesson>div:nth-child(2){min-width:0;overflow-wrap:anywhere}
+@media(max-width:420px){
+ .app{padding-left:12px;padding-right:12px}
+ header{gap:8px}
+ .brand{gap:8px}
+ .brand h1{font-size:19px}
+ .top-actions{gap:5px}
+ .iconbtn{padding:9px}
+ .hero{padding:17px}
+ .hero-row{gap:8px}
+ .hero-row h2{font-size:clamp(18px,6vw,22px)}
+ .eyebrow{letter-spacing:1px;overflow-wrap:anywhere}
+ .section-head{gap:7px}
+ .section-head>.ghost{font-size:12px;padding:8px}
+}
+
 </style>
 </head>
 <body>
