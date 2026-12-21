@@ -715,7 +715,7 @@ async function loadSupabaseLibrary(){
 }
 function init(){ initPulseSnow();$('note').value=localGet('pulseNote','');currentClassName=localGet('pulseClass','5Ж');$('classLabel').textContent=currentClassName;$('classPill').textContent=currentClassName;$('score').textContent=localGet('pulseScore','0');renderSchedule();renderNews();loadProfile();showStatus('интерфейс запущен')}
 try{init();loadSupabaseLibrary()}catch(error){console.error(error);showStatus('ошибка запуска: '+error.message,true)}
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Service Worker:',error)))}
+if('serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});await registration.update();console.info('PULSE offline cache ready')}catch(error){console.warn('PULSE offline cache:',error)}})}
 </script>
 </body>
 </html>
