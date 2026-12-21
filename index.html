@@ -297,7 +297,39 @@ function drawSnake(over=false){const parts=Array.from({length:100},(_,i)=>{const
 
 document.addEventListener('keydown',e=>{if(!$('games').classList.contains('active'))return;const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(map[e.key]){if(activeGame==='2048'){e.preventDefault();move2048(map[e.key])}else if(activeGame==='snake'){e.preventDefault();setSnakeDirection(map[e.key])}}});
 
-function loadSupabaseLibrary(){const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];let index=0;const tryNext=()=>{if(index>=sources.length){showStatus('Supabase: библиотека не загрузилась. Проверь интернет или блокировщик CDN.',true);$('chatStatus').textContent='Нет соединения';return}const script=document.createElement('script');script.src=sources[index++];script.async=true;script.crossOrigin='anonymous';script.onload=()=>{if(window.supabase&&typeof window.supabase.createClient==='function'){bootBackend()}else{script.remove();tryNext()}};script.onerror=()=>{script.remove();tryNext()};document.head.appendChild(script)};tryNext()}
+async function loadSupabaseLibrary(){
+ const status=$('appStatus');
+ const setFailure=()=>{showStatus('Supabase: не удалось загрузить библиотеку. Проверь интернет или блокировщик CDN.',true);$('chatStatus').textContent='Нет соединения'};
+ // ESM loader first: avoids depending on a global UMD build name.
+ try{
+  const module=await import('https://esm.sh/@supabase/supabase-js@2');
+  if(typeof module.createClient==='function'){
+   window.supabase={createClient:module.createClient};
+   await bootBackend();
+   return;
+  }
+ }catch(error){console.warn('Supabase ESM CDN:',error)}
+ const sources=[
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+  'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+ ];
+ for(const src of sources){
+  try{
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=src;script.async=true;script.crossOrigin='anonymous';
+    script.onload=()=>resolve();script.onerror=()=>{script.remove();reject(new Error('CDN load failed'))};
+    document.head.appendChild(script);
+   });
+   if(window.supabase&&typeof window.supabase.createClient==='function'){
+    await bootBackend();
+    return;
+   }
+  }catch(error){console.warn('Supabase UMD CDN:',src,error)}
+ }
+ setFailure();
+}
 function init(){ initPulseSnow();renderPulseGifts();$('note').value=localGet('pulseNote','');currentClassName=localGet('pulseClass','5Ж');$('classLabel').textContent=currentClassName;$('classPill').textContent=currentClassName;$('score').textContent=localGet('pulseScore','0');renderSchedule();renderNews();loadProfile();showStatus('интерфейс запущен')}
 try{init();loadSupabaseLibrary()}catch(error){console.error(error);showStatus('ошибка запуска: '+error.message,true)}
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Service Worker:',error)))}
