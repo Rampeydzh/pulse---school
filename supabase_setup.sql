@@ -71,6 +71,10 @@ create index if not exists chat_rooms_class_idx on public.chat_rooms(class_id);
 create index if not exists messages_room_created_idx on public.messages(room_id, created_at);
 
 alter table public.classes enable row level security;
+
+drop policy if exists "classes_read_authenticated" on public.classes;
+create policy "classes_read_authenticated" on public.classes
+for select to authenticated using (true);
 alter table public.profiles enable row level security;
 alter table public.schedule_lessons enable row level security;
 alter table public.homework enable row level security;
@@ -220,4 +224,11 @@ begin
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
   ) then alter publication supabase_realtime add table public.messages; end if;
-end $$;
+end $;
+
+-- Ensure a school-wide chat exists after the migration.
+insert into public.chat_rooms (name, room_type, class_id)
+select 'PULSE общий чат', 'school', null
+where not exists (
+  select 1 from public.chat_rooms where room_type = 'school' and name = 'PULSE общий чат'
+);
