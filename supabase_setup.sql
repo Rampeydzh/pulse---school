@@ -849,6 +849,7 @@ alter table public.pulse_nft_inventory alter column paid_stars set default 10000
 alter table public.pulse_nft_inventory add constraint pulse_nft_inventory_paid_stars_check check(paid_stars=10000);
 create unique index if not exists pulse_nft_inventory_user_code_uidx on public.pulse_nft_inventory(user_id,nft_code);
 
+drop function if exists public.pulse_buy_nft();
 create or replace function public.pulse_buy_nft(p_nft_code text)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_uid uuid:=auth.uid(); v_owner boolean; v_balance bigint; v_name text;
