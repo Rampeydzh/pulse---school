@@ -123,11 +123,8 @@ class MainActivity : AppCompatActivity() {
         ))
         setContentView(container)
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
-            loadPulse()
-        }
+        val restored = savedInstanceState?.let { webView.restoreState(it) }
+        if (restored == null) loadPulse()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
