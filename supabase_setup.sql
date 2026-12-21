@@ -234,19 +234,20 @@ where not exists (
 );
 
 
+
 -- PULSE production compatibility fixes (safe to re-run).
--- New accounts receive a student profile automatically after Auth signup.
-create or replace function public.pulse_handle_new_user()
+-- Create a student profile automatically when an Auth account is registered.
+create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (id, display_name, role, class_id)
   values (
     new.id,
-    left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), split_part(new.email, '@', 1), 'Ученик'), 80),
+    left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), nullif(split_part(coalesce(new.email,''), '@', 1), ''), 'Ученик'), 80),
     'student',
     null
   )
@@ -255,10 +256,11 @@ begin
 end;
 $$;
 
-drop trigger if exists pulse_on_auth_user_created on auth.users;
-create trigger pulse_on_auth_user_created
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
 after insert on auth.users
-for each row execute procedure public.pulse_handle_new_user();
+for each row execute procedure public.handle_new_user();
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 -- Users may change only their display name, never their own class or role.
 drop policy if exists profiles_update_self on public.profiles;
@@ -266,8 +268,8 @@ drop policy if exists pulse_profiles_update on public.profiles;
 drop policy if exists profiles_update_self_display_name on public.profiles;
 create policy profiles_update_self_display_name
 on public.profiles for update to authenticated
-using (id = auth.uid())
-with check (id = auth.uid());
+using (id = (select auth.uid()))
+with check (id = (select auth.uid()));
 
 revoke update on public.profiles from authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -282,4 +284,3 @@ revoke all on function public.pulse_is_admin() from public, anon;
 grant execute on function public.pulse_can_access_chat_room(uuid) to authenticated;
 grant execute on function public.pulse_current_class_id() to authenticated;
 grant execute on function public.pulse_is_admin() to authenticated;
-revoke all on function public.pulse_handle_new_user() from public, anon, authenticated;
