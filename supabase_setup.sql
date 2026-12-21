@@ -758,3 +758,28 @@ end;
 $$;
 revoke all on function public.pulse_record_game_score(text,integer) from public,anon;
 grant execute on function public.pulse_record_game_score(text,integer) to authenticated;
+
+
+
+-- Gift wallet initialization and precise insufficient-balance feedback.
+create or replace function public.pulse_send_gift(target_user uuid, gift_code text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_cost integer; v_balance bigint; v_owner boolean;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if target_user is null or target_user=v_uid then raise exception 'Нельзя отправить подарок самому себе'; end if;
+ if not exists(select 1 from public.profiles where id=target_user) then raise exception 'Получатель не найден'; end if;
+ v_cost:=case gift_code when 'rose' then 15 when 'heart' then 25 when 'teddy' then 40 when 'cake' then 60 when 'star' then 80 when 'diamond' then 150 when 'rocket' then 250 when 'trophy' then 400 else null end;
+ if v_cost is null then raise exception 'Неизвестный подарок'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not coalesce(v_owner,false) then
+  insert into public.pulse_snowflake_wallets(user_id,balance) values(v_uid,0) on conflict(user_id) do nothing;
+  update public.pulse_snowflake_wallets set balance=balance-v_cost,updated_at=now() where user_id=v_uid and balance>=v_cost returning balance into v_balance;
+  if not found then raise exception 'Недостаточно снежинок: нужно %, у тебя %',v_cost,coalesce((select balance from public.pulse_snowflake_wallets where user_id=v_uid),0); end if;
+ end if;
+ insert into public.pulse_gift_transfers(sender_id,recipient_id,gift_code,snowflakes) values(v_uid,target_user,gift_code,v_cost);
+ return jsonb_build_object('ok',true,'cost',v_cost,'balance',v_balance,'unlimited',coalesce(v_owner,false));
+end;
+$$;
+revoke all on function public.pulse_send_gift(uuid,text) from public,anon;
+grant execute on function public.pulse_send_gift(uuid,text) to authenticated;
