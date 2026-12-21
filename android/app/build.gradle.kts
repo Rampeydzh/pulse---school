@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "kz.pulse.school"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         versionCode = 2
         versionName = "1.1"
