@@ -955,3 +955,7 @@ end;
 $function$;
 revoke all on function public.pulse_transfer_nft(uuid,text,text) from public, anon;
 grant execute on function public.pulse_transfer_nft(uuid,text,text) to authenticated;
+
+
+-- Allow receiving multiple copies of the same NFT.
+drop index if exists public.pulse_nft_inventory_user_code_uidx;
