@@ -380,3 +380,144 @@ create policy push_tokens_delete_self on public.push_tokens
 for delete to authenticated using (user_id = (select auth.uid()));
 
 grant select, insert, update, delete on public.push_tokens to authenticated;
+
+
+-- PULSE shared profiles, direct messages, owner role and winter advent event.
+alter table public.profiles
+  add column if not exists surname text not null default '',
+  add column if not exists about text not null default '',
+  add column if not exists avatar_id text not null default 'default';
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check (role = any (array['student','teacher','admin','owner']));
+alter table public.profiles drop constraint if exists profiles_avatar_id_check;
+alter table public.profiles add constraint profiles_avatar_id_check
+  check (avatar_id in ('default','👤','🐱','🐼','🦊','🐸','🐧','🐻','🦁','🐯','🐙','🦄','⭐','🌙','⚡','❄️'));
+alter table public.profiles drop constraint if exists profiles_surname_length_check;
+alter table public.profiles add constraint profiles_surname_length_check check (char_length(surname) <= 60);
+alter table public.profiles drop constraint if exists profiles_about_length_check;
+alter table public.profiles add constraint profiles_about_length_check check (char_length(about) <= 300);
+grant update (display_name,surname,about,avatar_id,class_id) on public.profiles to authenticated;
+
+create or replace function public.pulse_is_admin()
+returns boolean language sql stable security definer set search_path=public as $$
+  select exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('admin','owner'));
+$$;
+create or replace function public.pulse_protect_profile_privileges()
+returns trigger language plpgsql set search_path=public as $$
+begin
+  if auth.uid() is not null and new.role is distinct from old.role then
+    raise exception 'Роль можно изменить только через доверенную настройку';
+  end if;
+  if auth.uid() is not null and new.class_id is distinct from old.class_id and not public.pulse_is_admin() then
+    raise exception 'Класс назначает администратор';
+  end if;
+  if old.role='owner' and new.role is distinct from 'owner' then
+    raise exception 'Роль владельца нельзя снять через профиль';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists pulse_protect_profile_privileges on public.profiles;
+create trigger pulse_protect_profile_privileges before update on public.profiles
+for each row execute function public.pulse_protect_profile_privileges();
+
+drop policy if exists profiles_directory_authenticated on public.profiles;
+create policy profiles_directory_authenticated on public.profiles for select to authenticated using (true);
+update public.profiles set role='owner'
+where id='95b88697-51f9-4a2a-b36d-ec0f9520c20e' and display_name='rampage (создатель)';
+
+create table if not exists public.pulse_snowflake_wallets (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  balance bigint not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.pulse_snowflake_wallets enable row level security;
+drop policy if exists pulse_snowflake_wallets_read_self on public.pulse_snowflake_wallets;
+create policy pulse_snowflake_wallets_read_self on public.pulse_snowflake_wallets
+for select to authenticated using (user_id=auth.uid());
+grant select on public.pulse_snowflake_wallets to authenticated;
+
+create table if not exists public.pulse_snowflake_claims (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  claim_date date not null,
+  amount integer not null check (amount between 1 and 100),
+  created_at timestamptz not null default now(),
+  unique(user_id,claim_date)
+);
+alter table public.pulse_snowflake_claims enable row level security;
+drop policy if exists pulse_snowflake_claims_read_self on public.pulse_snowflake_claims;
+create policy pulse_snowflake_claims_read_self on public.pulse_snowflake_claims
+for select to authenticated using (user_id=auth.uid());
+grant select on public.pulse_snowflake_claims to authenticated;
+
+create or replace function public.pulse_claim_snowflakes()
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare
+  v_uid uuid:=auth.uid();
+  v_date date:=(now() at time zone 'Asia/Almaty')::date;
+  v_amount integer;
+  v_balance bigint;
+  v_owner boolean;
+begin
+  if v_uid is null then raise exception 'Требуется вход в аккаунт'; end if;
+  if extract(month from v_date)<>12 then raise exception 'Адвент-календарь работает в декабре'; end if;
+  select role='owner' into v_owner from public.profiles where id=v_uid;
+  if not found then raise exception 'Профиль не найден'; end if;
+  insert into public.pulse_snowflake_claims(user_id,claim_date,amount)
+  values(v_uid,v_date,floor(random()*100)::integer+1)
+  on conflict(user_id,claim_date) do nothing returning amount into v_amount;
+  if v_amount is null then
+    select amount into v_amount from public.pulse_snowflake_claims where user_id=v_uid and claim_date=v_date;
+    if v_owner then return jsonb_build_object('amount',v_amount,'balance',null,'unlimited',true,'already_claimed',true,'claim_date',v_date); end if;
+    select balance into v_balance from public.pulse_snowflake_wallets where user_id=v_uid;
+    return jsonb_build_object('amount',v_amount,'balance',coalesce(v_balance,0),'unlimited',false,'already_claimed',true,'claim_date',v_date);
+  end if;
+  if v_owner then return jsonb_build_object('amount',v_amount,'balance',null,'unlimited',true,'already_claimed',false,'claim_date',v_date); end if;
+  insert into public.pulse_snowflake_wallets(user_id,balance) values(v_uid,v_amount)
+  on conflict(user_id) do update set balance=public.pulse_snowflake_wallets.balance+excluded.balance,updated_at=now()
+  returning balance into v_balance;
+  return jsonb_build_object('amount',v_amount,'balance',v_balance,'unlimited',false,'already_claimed',false,'claim_date',v_date);
+end;
+$$;
+revoke all on function public.pulse_claim_snowflakes() from public,anon;
+grant execute on function public.pulse_claim_snowflakes() to authenticated;
+
+create or replace function public.pulse_create_direct_chat(target_user uuid)
+returns uuid language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_room uuid;
+begin
+  if v_uid is null then raise exception 'Требуется вход в аккаунт'; end if;
+  if target_user is null or target_user=v_uid then raise exception 'Выбери другого пользователя'; end if;
+  if not exists(select 1 from public.profiles where id=target_user) then raise exception 'Пользователь не найден'; end if;
+  select r.id into v_room from public.chat_rooms r
+  where r.room_type='direct'
+    and exists(select 1 from public.chat_room_members m where m.room_id=r.id and m.user_id=v_uid)
+    and exists(select 1 from public.chat_room_members m where m.room_id=r.id and m.user_id=target_user)
+    and (select count(*) from public.chat_room_members m where m.room_id=r.id)=2
+  order by r.created_at desc limit 1;
+  if v_room is not null then return v_room; end if;
+  insert into public.chat_rooms(name,room_type,class_id,created_by)
+  values('Личный чат','direct',null,v_uid) returning id into v_room;
+  insert into public.chat_room_members(room_id,user_id) values(v_room,v_uid),(v_room,target_user);
+  return v_room;
+end;
+$$;
+revoke all on function public.pulse_create_direct_chat(uuid) from public,anon;
+grant execute on function public.pulse_create_direct_chat(uuid) to authenticated;
+
+create or replace function public.pulse_direct_chat_partner(target_room uuid)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_result jsonb;
+begin
+  if v_uid is null or not public.pulse_can_access_chat_room(target_room) then raise exception 'Нет доступа к этому чату'; end if;
+  if not exists(select 1 from public.chat_rooms where id=target_room and room_type='direct') then raise exception 'Это не личный чат'; end if;
+  select jsonb_build_object('id',p.id,'display_name',p.display_name,'surname',p.surname,'avatar_id',p.avatar_id,'role',p.role)
+  into v_result from public.chat_room_members m join public.profiles p on p.id=m.user_id
+  where m.room_id=target_room and m.user_id<>v_uid limit 1;
+  return v_result;
+end;
+$$;
+revoke all on function public.pulse_direct_chat_partner(uuid) from public,anon;
+grant execute on function public.pulse_direct_chat_partner(uuid) to authenticated;
