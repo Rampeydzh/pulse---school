@@ -682,3 +682,79 @@ do $$ begin
   alter publication supabase_realtime add table public.pulse_chess_matches;
  end if;
 end $$;
+
+
+
+-- PULSE usernames, in-app stars, NFT collectible and gift reliability.
+alter table public.profiles add column if not exists username text;
+update public.profiles set username='user_'||replace(left(id::text,8),'-','') where username is null or btrim(username)='';
+alter table public.profiles alter column username set not null;
+alter table public.profiles alter column username set default '';
+create unique index if not exists profiles_username_lower_uidx on public.profiles(lower(username));
+alter table public.profiles drop constraint if exists profiles_username_format;
+alter table public.profiles add constraint profiles_username_format check (username ~ '^[a-zA-Z0-9_]{3,20}$');
+grant update(username,display_name,surname,about,avatar_id,avatar_url) on public.profiles to authenticated;
+create or replace function public.pulse_set_default_username()
+returns trigger language plpgsql set search_path=public as $$
+begin
+ if new.username is null or btrim(new.username)='' then new.username:='user_'||replace(left(new.id::text,8),'-',''); end if;
+ new.username:=lower(btrim(new.username)); return new;
+end;
+$$;
+drop trigger if exists pulse_default_username on public.profiles;
+create trigger pulse_default_username before insert or update of username on public.profiles for each row execute function public.pulse_set_default_username();
+
+create table if not exists public.pulse_star_wallets(user_id uuid primary key references auth.users(id) on delete cascade,balance bigint not null default 1000 check(balance>=0),updated_at timestamptz not null default now());
+alter table public.pulse_star_wallets enable row level security;
+drop policy if exists pulse_star_wallets_read_self on public.pulse_star_wallets;
+create policy pulse_star_wallets_read_self on public.pulse_star_wallets for select to authenticated using(user_id=(select auth.uid()));
+grant select on public.pulse_star_wallets to authenticated;
+insert into public.pulse_star_wallets(user_id,balance) select id,1000 from public.profiles on conflict(user_id) do nothing;
+create or replace function public.pulse_init_star_wallet()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin insert into public.pulse_star_wallets(user_id,balance) values(new.id,1000) on conflict(user_id) do nothing; return new; end;
+$$;
+drop trigger if exists pulse_init_star_wallet_after_profile on public.profiles;
+create trigger pulse_init_star_wallet_after_profile after insert on public.profiles for each row execute function public.pulse_init_star_wallet();
+
+create table if not exists public.pulse_nft_inventory(id bigint generated always as identity primary key,user_id uuid not null unique references auth.users(id) on delete cascade,nft_code text not null default 'pulse-genesis-01',purchased_at timestamptz not null default now(),paid_stars integer not null default 1000 check(paid_stars=1000));
+alter table public.pulse_nft_inventory enable row level security;
+drop policy if exists pulse_nft_inventory_read_all on public.pulse_nft_inventory;
+create policy pulse_nft_inventory_read_all on public.pulse_nft_inventory for select to authenticated using(true);
+grant select on public.pulse_nft_inventory to authenticated;
+create or replace function public.pulse_buy_nft()
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_owner boolean; v_balance bigint;
+begin
+ if v_uid is null then raise exception 'Войди в аккаунт'; end if;
+ if exists(select 1 from public.pulse_nft_inventory where user_id=v_uid) then raise exception 'Этот NFT уже есть в твоей коллекции'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not found then raise exception 'Профиль не найден'; end if;
+ if not coalesce(v_owner,false) then
+  insert into public.pulse_star_wallets(user_id,balance) values(v_uid,1000) on conflict(user_id) do nothing;
+  update public.pulse_star_wallets set balance=balance-1000,updated_at=now() where user_id=v_uid and balance>=1000 returning balance into v_balance;
+  if not found then raise exception 'Нужно 1000 ⭐. Сейчас на балансе: %',coalesce((select balance from public.pulse_star_wallets where user_id=v_uid),0); end if;
+ end if;
+ insert into public.pulse_nft_inventory(user_id,nft_code,paid_stars) values(v_uid,'pulse-genesis-01',1000);
+ return jsonb_build_object('ok',true,'balance',v_balance,'unlimited',coalesce(v_owner,false),'nft_code','pulse-genesis-01');
+end;
+$$;
+revoke all on function public.pulse_buy_nft() from public,anon;
+grant execute on function public.pulse_buy_nft() to authenticated;
+create or replace function public.pulse_record_game_score(p_game_code text,p_score integer)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_old integer; v_award integer:=0; v_balance bigint;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if p_game_code not in ('2048','tic','memory','snake','reaction','quiz','chess') or p_score<0 or p_score>10000000 then raise exception 'Некорректный результат'; end if;
+ select max(score) into v_old from public.pulse_game_scores where user_id=v_uid and game_code=p_game_code;
+ insert into public.pulse_game_scores(user_id,game_code,score) values(v_uid,p_game_code,p_score);
+ if v_old is null or p_score>v_old then
+  v_award:=25; insert into public.pulse_star_wallets(user_id,balance) values(v_uid,1000) on conflict(user_id) do nothing;
+  update public.pulse_star_wallets set balance=balance+v_award,updated_at=now() where user_id=v_uid returning balance into v_balance;
+ end if;
+ return jsonb_build_object('ok',true,'new_record',v_award>0,'stars_awarded',v_award,'balance',v_balance);
+end;
+$$;
+revoke all on function public.pulse_record_game_score(text,integer) from public,anon;
+grant execute on function public.pulse_record_game_score(text,integer) to authenticated;
