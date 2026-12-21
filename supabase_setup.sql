@@ -242,19 +242,28 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
+declare
+  assigned_class uuid;
 begin
+  -- Assign the only existing class automatically; with multiple classes,
+  -- a trusted school administrator must choose the correct class.
+  select (array_agg(id))[1]
+    into assigned_class
+    from public.classes
+   having count(*) = 1;
+
   insert into public.profiles (id, display_name, role, class_id)
   values (
     new.id,
     left(coalesce(nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''), nullif(split_part(coalesce(new.email,''), '@', 1), ''), 'Ученик'), 80),
     'student',
-    null
+    assigned_class
   )
   on conflict (id) do nothing;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
