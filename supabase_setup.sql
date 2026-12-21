@@ -784,3 +784,89 @@ end;
 $$;
 revoke all on function public.pulse_send_gift(uuid,text) from public,anon;
 grant execute on function public.pulse_send_gift(uuid,text) to authenticated;
+
+
+ 
+-- PULSE stars-only economy, 1-10 daily advent reward, multiple 10k NFT cards.
+insert into public.pulse_star_wallets(user_id,balance)
+select user_id,balance from public.pulse_snowflake_wallets
+on conflict(user_id) do update
+set balance=public.pulse_star_wallets.balance+excluded.balance,updated_at=now();
+
+create or replace function public.pulse_claim_snowflakes()
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_date date:=(now() at time zone 'Asia/Almaty')::date; v_amount integer; v_balance bigint; v_owner boolean;
+begin
+ if v_uid is null then raise exception 'Требуется вход в аккаунт'; end if;
+ if extract(month from v_date)<>12 then raise exception 'Адвент-календарь работает в декабре'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not found then raise exception 'Профиль не найден'; end if;
+ insert into public.pulse_snowflake_claims(user_id,claim_date,amount)
+ values(v_uid,v_date,floor(random()*10)::integer+1)
+ on conflict(user_id,claim_date) do nothing returning amount into v_amount;
+ if v_amount is null then
+  select amount into v_amount from public.pulse_snowflake_claims where user_id=v_uid and claim_date=v_date;
+  if v_owner then return jsonb_build_object('amount',v_amount,'balance',null,'unlimited',true,'already_claimed',true,'claim_date',v_date); end if;
+  select balance into v_balance from public.pulse_star_wallets where user_id=v_uid;
+  return jsonb_build_object('amount',v_amount,'balance',coalesce(v_balance,0),'unlimited',false,'already_claimed',true,'claim_date',v_date);
+ end if;
+ if v_owner then return jsonb_build_object('amount',v_amount,'balance',null,'unlimited',true,'already_claimed',false,'claim_date',v_date); end if;
+ insert into public.pulse_star_wallets(user_id,balance) values(v_uid,1000)
+ on conflict(user_id) do update set balance=public.pulse_star_wallets.balance+v_amount,updated_at=now()
+ returning balance into v_balance;
+ return jsonb_build_object('amount',v_amount,'balance',v_balance,'unlimited',false,'already_claimed',false,'claim_date',v_date);
+end;
+$$;
+revoke all on function public.pulse_claim_snowflakes() from public,anon;
+grant execute on function public.pulse_claim_snowflakes() to authenticated;
+
+create or replace function public.pulse_send_gift(target_user uuid, gift_code text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_cost integer; v_balance bigint; v_owner boolean;
+begin
+ if v_uid is null then raise exception 'Требуется вход'; end if;
+ if target_user is null or target_user=v_uid then raise exception 'Нельзя отправить подарок самому себе'; end if;
+ if not exists(select 1 from public.profiles where id=target_user) then raise exception 'Получатель не найден'; end if;
+ v_cost:=case gift_code when 'rose' then 15 when 'heart' then 25 when 'teddy' then 40 when 'cake' then 60 when 'star' then 80 when 'diamond' then 150 when 'rocket' then 250 when 'trophy' then 400 else null end;
+ if v_cost is null then raise exception 'Неизвестный подарок'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not coalesce(v_owner,false) then
+  insert into public.pulse_star_wallets(user_id,balance) values(v_uid,1000) on conflict(user_id) do nothing;
+  update public.pulse_star_wallets set balance=balance-v_cost,updated_at=now()
+  where user_id=v_uid and balance>=v_cost returning balance into v_balance;
+  if not found then raise exception 'Недостаточно звёзд: нужно %, у тебя %',v_cost,coalesce((select balance from public.pulse_star_wallets where user_id=v_uid),0); end if;
+ end if;
+ insert into public.pulse_gift_transfers(sender_id,recipient_id,gift_code,snowflakes) values(v_uid,target_user,gift_code,v_cost);
+ return jsonb_build_object('ok',true,'cost',v_cost,'balance',v_balance,'unlimited',coalesce(v_owner,false));
+end;
+$$;
+revoke all on function public.pulse_send_gift(uuid,text) from public,anon;
+grant execute on function public.pulse_send_gift(uuid,text) to authenticated;
+
+alter table public.pulse_nft_inventory drop constraint if exists pulse_nft_inventory_user_id_key;
+alter table public.pulse_nft_inventory drop constraint if exists pulse_nft_inventory_paid_stars_check;
+alter table public.pulse_nft_inventory alter column paid_stars set default 10000;
+alter table public.pulse_nft_inventory add constraint pulse_nft_inventory_paid_stars_check check(paid_stars=10000);
+create unique index if not exists pulse_nft_inventory_user_code_uidx on public.pulse_nft_inventory(user_id,nft_code);
+
+create or replace function public.pulse_buy_nft(p_nft_code text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_uid uuid:=auth.uid(); v_owner boolean; v_balance bigint; v_name text;
+begin
+ if v_uid is null then raise exception 'Войди в аккаунт'; end if;
+ v_name:=case p_nft_code when 'genesis' then 'PULSE Genesis' when 'ice' then 'Arctic' when 'neon' then 'Neon' when 'royal' then 'Royal' when 'shadow' then 'Shadow' when 'cosmic' then 'Cosmic' else null end;
+ if v_name is null then raise exception 'Неизвестная NFT-карточка'; end if;
+ if exists(select 1 from public.pulse_nft_inventory where user_id=v_uid and nft_code=p_nft_code) then raise exception 'Эта карточка уже есть в твоей коллекции'; end if;
+ select role='owner' into v_owner from public.profiles where id=v_uid;
+ if not found then raise exception 'Профиль не найден'; end if;
+ if not coalesce(v_owner,false) then
+  insert into public.pulse_star_wallets(user_id,balance) values(v_uid,1000) on conflict(user_id) do nothing;
+  update public.pulse_star_wallets set balance=balance-10000,updated_at=now() where user_id=v_uid and balance>=10000 returning balance into v_balance;
+  if not found then raise exception 'Нужно 10 000 ⭐. Сейчас на балансе: %',coalesce((select balance from public.pulse_star_wallets where user_id=v_uid),0); end if;
+ end if;
+ insert into public.pulse_nft_inventory(user_id,nft_code,paid_stars) values(v_uid,p_nft_code,10000);
+ return jsonb_build_object('ok',true,'balance',v_balance,'unlimited',coalesce(v_owner,false),'nft_code',p_nft_code);
+end;
+$$;
+revoke all on function public.pulse_buy_nft(text) from public,anon;
+grant execute on function public.pulse_buy_nft(text) to authenticated;
