@@ -1,0 +1,42 @@
+name: PULSE Supabase connection check
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/supabase-smoke.yml'
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Supabase Auth health
+        env:
+          SUPABASE_URL: https://gmgssehclblksovsiwqo.supabase.co
+          SUPABASE_KEY: sb_publishable_2Ws3QhOzVE9_7CPuBw0S-A_DL7oBi_P
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/auth-health.json -w '%{http_code}' "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_KEY")
+          echo "Supabase Auth health HTTP: $code"
+          cat /tmp/auth-health.json
+          test "$code" = "200"
+      - name: Check Supabase REST schema endpoint
+        env:
+          SUPABASE_URL: https://gmgssehclblksovsiwqo.supabase.co
+          SUPABASE_KEY: sb_publishable_2Ws3QhOzVE9_7CPuBw0S-A_DL7oBi_P
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/rest-check.json -w '%{http_code}' "$SUPABASE_URL/rest/v1/classes?select=id&limit=1" -H "apikey: $SUPABASE_KEY" -H "Accept: application/json")
+          echo "classes table HTTP: $code"
+          cat /tmp/rest-check.json
+          test "$code" = "200"
+      - name: Verify the official browser UMD CDN entrypoints
+        run: |
+          set -euo pipefail
+          for url in \
+            'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2' \
+            'https://unpkg.com/@supabase/supabase-js@2'; do
+            code=$(curl -L -sS -o /tmp/supabase-umd.js -w '%{http_code}' "$url")
+            echo "$url -> HTTP $code"
+            test "$code" = "200"
+            grep -q 'createClient' /tmp/supabase-umd.js
+          done
