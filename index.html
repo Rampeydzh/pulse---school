@@ -531,7 +531,7 @@ async function saveOwnerProfile(){
  const updated={...profilesCache.get(id),...changes};profilesCache.set(id,updated);
  await closeModal();showPulseToast('Профиль пользователя обновлён');
 }
-\nfunction isPulseOwner(){return currentProfile?.role==='owner'}
+function isPulseOwner(){return currentProfile?.role==='owner'}
 function isPulseAdmin(){return currentProfile?.role==='admin'||currentProfile?.role==='owner'}
 function pulseRoleLabel(role){return role==='owner'?'Владелец PULSE':role==='admin'?'Администратор':role==='teacher'?'Учитель':'Ученик'}
 function pulseAvatar(profile){return profile?.avatar_id&&profile.avatar_id!=='default'?profile.avatar_id:(profile?.display_name||'У').charAt(0).toUpperCase()}
