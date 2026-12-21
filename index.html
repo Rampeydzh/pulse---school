@@ -283,6 +283,32 @@ body:before{display:none!important}
 #nftGiftPeople .directory-person b{margin-left:auto;font-size:12px;color:#8fc4ff}
 @media(max-width:360px){.gift-info .gift-shop{grid-template-columns:repeat(2,minmax(0,1fr))}.nft-grid{gap:7px}.nft-preview{padding:13px 8px}.nft-actions button{font-size:11px;padding:8px 6px}}
 
+
+/* Collectible NFT series: individual colors and vector models */
+.nft-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.nft-preview{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:14px 11px;border:1px solid #45617c;border-radius:18px;background:linear-gradient(155deg,#203b55,#172b3d 70%,#24354a);text-align:center}
+.nft-art{width:100%;height:126px;display:grid;place-items:center;border-radius:14px;background:radial-gradient(circle at 50% 35%,#ffffff18,transparent 65%),linear-gradient(145deg,#ffffff0b,#00000020);overflow:hidden}
+.nft-art svg{width:116px;height:116px;filter:drop-shadow(0 8px 12px #0006)}
+.nft-genesis{background:linear-gradient(150deg,#193d5c,#315d83 52%,#292c65);border-color:#6ebce6}
+.nft-ice{background:linear-gradient(150deg,#17475c,#286d8d 55%,#183a68);border-color:#68d9ed}
+.nft-neon{background:linear-gradient(150deg,#271a54,#43246f 55%,#123d58);border-color:#c05be9}
+.nft-royal{background:linear-gradient(150deg,#4e3215,#74501c 55%,#422443);border-color:#e9bd56}
+.nft-shadow{background:linear-gradient(150deg,#151c2d,#292e48 55%,#171321);border-color:#69748f}
+.nft-cosmic{background:linear-gradient(150deg,#2a205e,#49317d 55%,#183f66);border-color:#b38af8}
+.nft-price{font-weight:800;color:#f2d58a;font-size:13px}
+.nft-actions{display:grid;gap:7px;width:100%;margin-top:5px}
+.nft-actions button{margin:0;white-space:normal;line-height:1.25}
+.nft-gift-preview{text-align:center;padding:4px 0 10px}
+.nft-gift-preview .nft-art{max-width:180px;height:150px;margin:0 auto 8px}
+.nft-gift-preview .nft-art svg{width:140px;height:140px}
+.gift-shop{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gift-option{display:flex;flex-direction:column;align-items:center;min-height:138px;justify-content:flex-start;text-align:center;padding:11px 7px}
+.gift-option .gift-emoji{width:54px;height:54px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#31516c,#20374d);font-size:30px;margin-bottom:6px}
+.gift-option b{font-size:12px}
+.gift-option small{margin:3px 0 9px}
+.gift-option button{margin-top:auto}
+@media(max-width:360px){.gift-shop{grid-template-columns:repeat(2,minmax(0,1fr))}.nft-grid{gap:7px}.nft-preview{padding:10px 7px}.nft-art{height:108px}}
+
 </style>
 </head>
 <body>
@@ -338,11 +364,20 @@ let storedSchedule=safeRead('pulseSchedule',null);
 let schedule=storedSchedule&&typeof storedSchedule==='object'&&DAYS.every(d=>Array.isArray(storedSchedule[d]))?storedSchedule:clone(defaultSchedule);
 
 function initPulseSnow(){if(document.getElementById('pulseSnow'))return;const layer=document.createElement('div');layer.id='pulseSnow';layer.setAttribute('aria-hidden','true');const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const count=innerWidth<480?24:38;for(let i=0;i<count;i++){const flake=document.createElement('i');flake.style.setProperty('--x',(Math.random()*100)+'%');flake.style.setProperty('--size',(2+Math.random()*4)+'px');flake.style.setProperty('--alpha',(0.35+Math.random()*0.55).toFixed(2));flake.style.setProperty('--duration',(8+Math.random()*13)+'s');flake.style.setProperty('--delay',(-Math.random()*20)+'s');flake.style.setProperty('--drift',(-45+Math.random()*90)+'px');if(reduced)flake.style.top=(Math.random()*100)+'vh';layer.appendChild(flake)}document.body.appendChild(layer)}
-const PULSE_GIFTS=[{id:'rose',icon:'🌹',name:'Роза',cost:15},{id:'heart',icon:'❤️',name:'Сердце',cost:25},{id:'teddy',icon:'🧸',name:'Мишка',cost:40},{id:'cake',icon:'🎂',name:'Торт',cost:60},{id:'star',icon:'⭐',name:'Звезда',cost:80},{id:'diamond',icon:'💎',name:'Алмаз',cost:150},{id:'rocket',icon:'🚀',name:'Ракета',cost:250},{id:'trophy',icon:'🏆',name:'Кубок',cost:400}];
-function renderPulseGifts(){const balance=$('giftBalance'),shop=$('pulseGiftShop'),inventory=$('pulseGiftInventory');if(!balance||!shop||!inventory)return;balance.textContent=snowflakeUnlimited?'∞ ⭐':Number(snowflakeBalance||0).toLocaleString('ru-RU')+' ⭐';shop.innerHTML=PULSE_GIFTS.map(g=>'<div class="gift-option"><span class="gift-emoji">'+g.icon+'</span><b>'+g.name+'</b><small>'+g.cost+' ⭐</small><button class="btn small" onclick="chooseGiftRecipient(\''+g.id+'\')">Подарить</button></div>').join('');if(currentUser)loadReceivedGifts()}
+const PULSE_GIFTS=[
+{id:'rose',icon:'🌹',name:'Роза',cost:15},{id:'heart',icon:'❤️',name:'Сердце',cost:25},
+{id:'teddy',icon:'🧸',name:'Мишка',cost:40},{id:'cake',icon:'🎂',name:'Торт',cost:60},
+{id:'star',icon:'⭐',name:'Звезда',cost:80},{id:'diamond',icon:'💎',name:'Алмаз',cost:150},
+{id:'rocket',icon:'🚀',name:'Ракета',cost:250},{id:'trophy',icon:'🏆',name:'Кубок',cost:400},
+{id:'tulips',icon:'💐',name:'Букет',cost:100},{id:'balloons',icon:'🎈',name:'Шарики',cost:125},
+{id:'perfume',icon:'🧴',name:'Парфюм',cost:200},{id:'ring',icon:'💍',name:'Кольцо',cost:350},
+{id:'crown',icon:'👑',name:'Корона',cost:500}
+];
+function renderPulseGifts(){const balance=$('giftBalance'),shop=$('pulseGiftShop'),inventory=$('pulseGiftInventory');if(!balance||!shop||!inventory)return;balance.textContent=snowflakeUnlimited?'∞ ⭐':Number(snowflakeBalance||0).toLocaleString('ru-RU')+' ⭐';shop.innerHTML=PULSE_GIFTS.map(g=>'<div class="gift-option gift-'+g.id+'"><span class="gift-emoji">'+g.icon+'</span><b>'+g.name+'</b><small>'+g.cost+' ⭐</small><button class="btn small" onclick="chooseGiftRecipient(\''+g.id+'\')">Подарить</button></div>').join('');if(currentUser)loadReceivedGifts()}
 async function loadReceivedGifts(){const box=$('pulseGiftInventory');if(!box||!currentUser)return;const {data,error}=await supabase.from('pulse_gift_transfers').select('gift_code,snowflakes,created_at,sender_id,caption').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(30);if(error){box.textContent='Не удалось загрузить подарки: '+error.message;return}if(!data?.length){box.textContent='Пока никто не отправил тебе подарок.';return}await loadProfilesDirectory();box.innerHTML=data.map(x=>{const g=PULSE_GIFTS.find(v=>v.id===x.gift_code),p=profilesCache.get(x.sender_id),date=new Date(x.created_at).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});return '<div class="gift-transfer"><span class="gift-emoji">'+(g?.icon||'🎁')+'</span><div><b>'+esc(g?.name||'Подарок')+'</b><div class="muted">От '+esc(p?.display_name||'пользователя')+' · '+esc(date)+' · '+x.snowflakes+' ⭐</div>'+(x.caption?'<div class="gift-caption">«'+esc(x.caption)+'»</div>':'')+'</div></div>'}).join('')}
 async function chooseGiftRecipient(code){if(!currentUser)return authDialog();const gift=PULSE_GIFTS.find(g=>g.id===code);if(!gift)return;await loadProfilesDirectory();const people=[...profilesCache.values()].filter(p=>p.id!==currentUser.id);openModal('<h3>'+gift.icon+' Кому отправить '+gift.name+'?</h3><p class="muted">Цена: '+gift.cost+' звёзд.</p><div class="directory-list" id="giftPeople"></div>');const list=$('giftPeople');if(!people.length){list.innerHTML='<div class="empty">Пока нет других пользователей.</div>';return}people.forEach(p=>{const row=document.createElement('div');row.className='directory-person';const name=document.createElement('b');name.textContent=[p.display_name,p.surname].filter(Boolean).join(' ');const btn=document.createElement('button');btn.className='btn small';btn.textContent='Подарить';btn.onclick=()=>sendPulseGift(p.id,code);row.append(name,btn);list.append(row)})}
-function sendPulseGift(userId,code){const g=PULSE_GIFTS.find(x=>x.id===code);openModal('<h3>'+g.icon+' Подпись к подарку</h3><textarea id="giftCaptionInput" class="field" maxlength="160" rows="3" placeholder="Подпись (необязательно)"></textarea><div class="inline-actions"><button class="btn" id="giftConfirmBtn">Отправить</button><button class="btn secondary" onclick="closeModal()">Отмена</button></div>');$('giftConfirmBtn').onclick=()=>sendPulseGiftConfirm(userId,code)}async function sendPulseGiftConfirm(userId,code){try{const p_caption=$('giftCaptionInput')?.value.trim()||'';const {error}=await supabase.rpc('pulse_send_gift',{target_user:userId,gift_code:code,p_caption});if(error)throw error;await closeModal();await loadSnowflakeData();renderPulseGifts();alert('Подарок отправлен!')}catch(e){alert('Не удалось отправить подарок: '+e.message)}}
+function sendPulseGift(userId,code){const g=PULSE_GIFTS.find(x=>x.id===code);openModal('<h3>'+g.icon+' Подпись к подарку</h3><textarea id="giftCaptionInput" class="field" maxlength="160" rows="3" placeholder="Подпись (необязательно)"></textarea><div class="inline-actions"><button class="btn" id="giftConfirmBtn">Отправить</button><button class="btn secondary" onclick="closeModal()">Отмена</button></div>');$('giftConfirmBtn').onclick=()=>sendPulseGiftConfirm(userId,code)}async function sendPulseGiftConfirm(userId,code){try{const p_caption=$('giftCaptionInput')?.value.trim()||'';const {data,error}=await supabase.rpc('pulse_send_gift',{target_user:userId,gift_code:code,p_caption});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил отправку');await closeModal();await loadSnowflakeData();renderPulseGifts();alert('Подарок отправлен!')}catch(e){alert('Не удалось отправить подарок: '+e.message)}}
+
 
 function isPulseOwner(){return currentProfile?.role==='owner'}
 function isPulseAdmin(){return currentProfile?.role==='admin'||currentProfile?.role==='owner'}
@@ -402,13 +437,13 @@ async function openPublicProfile(userId){
  let klass='Класс не назначен';if(p.class_id){const r=await supabase.from('classes').select('name').eq('id',p.class_id).maybeSingle();if(r.data?.name)klass=r.data.name}
  const results=await Promise.all([
   supabase.from('pulse_gift_transfers').select('gift_code,snowflakes,created_at,sender_id,caption').eq('recipient_id',userId).order('created_at',{ascending:false}).limit(25),
-  supabase.from('pulse_nft_transfers').select('nft_code,created_at,sender_id,caption').eq('recipient_id',userId).order('created_at',{ascending:false}).limit(25),
+  supabase.from('pulse_nft_transfers').select('nft_code,created_at,sender_id,caption,paid_stars').eq('recipient_id',userId).order('created_at',{ascending:false}).limit(25),
   supabase.from('pulse_nft_inventory').select('nft_code').eq('user_id',userId)
  ]);
  await loadProfilesDirectory();
  const isMe=userId===currentUser.id,theme=['ocean','violet','rose','emerald','sunset','midnight'].includes(p.profile_theme)?p.profile_theme:'ocean',rows=[];
  (results[0].data||[]).forEach(x=>{const g=PULSE_GIFTS.find(v=>v.id===x.gift_code),from=profilesCache.get(x.sender_id),date=new Date(x.created_at).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});rows.push({t:new Date(x.created_at).getTime(),html:'<div class="profile-gift-row"><span class="profile-gift-icon">'+(g?.icon||'🎁')+'</span><div><b>'+esc(g?.name||'Подарок')+'</b><small>От '+esc(from?.display_name||'пользователя')+' · '+esc(date)+' · '+x.snowflakes+' ⭐</small>'+(x.caption?'<p>«'+esc(x.caption)+'»</p>':'')+'</div></div>'})});
- (results[1].data||[]).forEach(x=>{const n=PULSE_NFTS.find(v=>v.code===x.nft_code),from=profilesCache.get(x.sender_id),date=new Date(x.created_at).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});rows.push({t:new Date(x.created_at).getTime(),html:'<div class="profile-gift-row"><span class="profile-gift-icon">'+(n?.icon||'💠')+'</span><div><b>NFT '+esc(n?.name||x.nft_code)+'</b><small>От '+esc(from?.display_name||'пользователя')+' · '+esc(date)+' · 10 000 ⭐</small>'+(x.caption?'<p>«'+esc(x.caption)+'»</p>':'')+'</div></div>'})});
+ (results[1].data||[]).forEach(x=>{const n=PULSE_NFTS.find(v=>v.code===x.nft_code),from=profilesCache.get(x.sender_id),date=new Date(x.created_at).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});rows.push({t:new Date(x.created_at).getTime(),html:'<div class="profile-gift-row"><span class="profile-gift-icon">'+(n?.icon||'💠')+'</span><div><b>NFT '+esc(n?.name||x.nft_code)+'</b><small>От '+esc(from?.display_name||'пользователя')+' · '+esc(date)+' · '+Number(x.paid_stars||n?.price||0).toLocaleString('ru-RU')+' ⭐</small>'+(x.caption?'<p>«'+esc(x.caption)+'»</p>':'')+'</div></div>'})});
  rows.sort((a,b)=>b.t-a.t);
  const owned=(results[2].data||[]).map(x=>{const n=PULSE_NFTS.find(v=>v.code===x.nft_code);return '<span class="profile-nft-chip">'+(n?.icon||'💠')+' '+esc(n?.name||x.nft_code)+'</span>'}).join('');
  const html='<div class="public-profile-hero theme-'+theme+'"><div class="public-profile-avatar">'+(p.avatar_url?'<img class="avatar-preview" src="'+esc(p.avatar_url)+'">':esc(pulseAvatar(p)))+'</div><h3 style="margin:7px 0 2px">'+esc([p.display_name,p.surname].filter(Boolean).join(' '))+'</h3><div class="role-tag" style="display:inline-block">'+esc(pulseRoleLabel(p.role))+'</div><p class="muted">'+esc(klass)+'</p><p class="muted">@'+esc(p.username||'user')+'</p><p class="muted">В PULSE с '+esc(p.created_at?new Date(p.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'дата неизвестна')+'</p></div><div class="card" style="margin-top:12px"><b>О себе</b><p class="muted">'+esc(p.about||'Пользователь пока ничего не написал о себе.')+'</p></div><div class="card profile-collection"><b>💠 Коллекция NFT</b><div class="profile-nft-list">'+(owned||'<span class="muted">Коллекция пока пуста.</span>')+'</div></div><div class="card profile-gifts"><b>🎁 Подарки и история</b>'+(rows.length?rows.map(x=>x.html).join(''):'<p class="muted">Пока подарков нет.</p>')+'</div><div class="inline-actions">'+(isMe?'<button class="btn" onclick="closeModal();switchTab(\'profile\')">Мой профиль</button>':'<button class="btn" id="profileMessageBtn">Написать сообщение</button>')+'<button class="btn secondary" onclick="closeModal()">Закрыть</button></div>';
@@ -532,7 +567,14 @@ function setSnakeDirection(dir){const reverse={up:'down',down:'up',left:'right',
 function snakeStep(){if(activeGame!=='snake')return;snakeDir=snakeNext;const h={...snake[0]};if(snakeDir==='up')h.y--;if(snakeDir==='down')h.y++;if(snakeDir==='left')h.x--;if(snakeDir==='right')h.x++;const eating=h.x===snakeFood.x&&h.y===snakeFood.y;const body=eating?snake:snake.slice(0,-1);if(h.x<0||h.x>=10||h.y<0||h.y>=10||body.some(s=>s.x===h.x&&s.y===h.y)){stopSnake();drawSnake(true);recordGameScore('snake',snakeScore);return}snake.unshift(h);if(eating){snakeScore+=10;placeSnakeFood()}else snake.pop();drawSnake()}
 function drawSnake(over=false){const parts=Array.from({length:100},(_,i)=>{const x=i%10,y=Math.floor(i/10),isHead=snake[0]?.x===x&&snake[0]?.y===y,isBody=snake.some((s,j)=>j>0&&s.x===x&&s.y===y),isFood=snakeFood.x===x&&snakeFood.y===y;return `<div class="tile" style="font-size:13px;aspect-ratio:1;padding:0;background:${isHead?'#8aaeff':isBody?'#315b8e':isFood?'#6d3850':'#142239'}"></div>`}).join('');$('gameArea').innerHTML=`<div class="row"><b>Змейка</b><span>Очки: ${snakeScore}</span><button class="ghost" onclick="startSnake()">Заново</button></div><div class="tileboard" style="grid-template-columns:repeat(10,1fr);gap:3px">${parts}</div>${over?'<p class="muted" style="text-align:center">Игра окончена. Нажми «Заново».</p>':'<p class="muted" style="text-align:center">Управляй стрелками на экране или клавиатуре.</p>'}<div class="row" style="justify-content:center"><button class="ghost" onclick="setSnakeDirection(\'up\')">↑</button></div><div class="row" style="justify-content:center"><button class="ghost" onclick="setSnakeDirection(\'left\')">←</button><button class="ghost" onclick="setSnakeDirection(\'down\')">↓</button><button class="ghost" onclick="setSnakeDirection(\'right\')">→</button></div>`}
 
-const PULSE_NFTS=[{code:'genesis',icon:'💠',name:'Genesis',desc:'Первая глава PULSE'},{code:'ice',icon:'❄️',name:'Arctic',desc:'Ледяная серия'},{code:'neon',icon:'🌌',name:'Neon',desc:'Неоновый стиль'},{code:'royal',icon:'👑',name:'Royal',desc:'Королевская серия'},{code:'shadow',icon:'🌑',name:'Shadow',desc:'Тёмная коллекция'},{code:'cosmic',icon:'🪐',name:'Cosmic',desc:'Космическая серия'}];
+const PULSE_NFTS=[
+ {code:'genesis',icon:'💎',name:'Genesis',desc:'Призматический артефакт',price:8000,theme:'genesis',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6fbff"/><stop offset=".42" stop-color="#78d7ff"/><stop offset="1" stop-color="#6d63e8"/></linearGradient></defs><path d="M60 9 98 42 60 111 22 42Z" fill="url(#g1)" stroke="#e8f7ff" stroke-width="3"/><path d="M22 42h76L60 111Z" fill="#8cafff" opacity=".5"/><path d="M60 9v102M22 42l38-33 38 33M22 42l38 24 38-24" stroke="#fff" stroke-width="2" opacity=".85"/></svg>'},
+ {code:'ice',icon:'❄️',name:'Arctic',desc:'Ледяной кристалл',price:12000,theme:'ice',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7ffff"/><stop offset=".5" stop-color="#64d7f5"/><stop offset="1" stop-color="#3574cb"/></linearGradient></defs><path d="M60 8 75 35 105 23 91 53 113 70 82 77 80 109 60 87 40 109 38 77 7 70 29 53 15 23 45 35Z" fill="url(#g2)" stroke="#d9f8ff" stroke-width="3"/><path d="M60 20v78M22 42l76 38M98 42 22 80" stroke="#fff" stroke-width="3" opacity=".7"/></svg>'},
+ {code:'neon',icon:'🌌',name:'Neon',desc:'Неоновый техно-куб',price:16000,theme:'neon',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff4de1"/><stop offset="1" stop-color="#36e8ff"/></linearGradient></defs><path d="m60 10 43 25v50l-43 25-43-25V35Z" fill="#15234b" stroke="url(#g3)" stroke-width="5"/><path d="m60 25 28 16v32L60 89 32 73V41Z" fill="#322c71" stroke="#ed69f7" stroke-width="3"/><path d="m60 25 28 16-28 17-28-17Zm0 33v31m28-48v32L60 89 32 73V41" fill="none" stroke="#56f4ff" stroke-width="3"/></svg>'},
+ {code:'royal',icon:'👑',name:'Royal',desc:'Золотая корона с рубинами',price:22000,theme:'royal',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff3a8"/><stop offset=".48" stop-color="#ffc43d"/><stop offset="1" stop-color="#b96a12"/></linearGradient></defs><path d="m15 39 25 18 20-36 20 36 25-18-9 54H24Z" fill="url(#g4)" stroke="#fff0b0" stroke-width="3"/><path d="M24 93h72v12H24Z" fill="#e7a52d" stroke="#fff0b0" stroke-width="2"/><circle cx="40" cy="63" r="6" fill="#ff456e"/><circle cx="60" cy="48" r="7" fill="#ff456e"/><circle cx="80" cy="63" r="6" fill="#ff456e"/></svg>'},
+ {code:'shadow',icon:'🌑',name:'Shadow',desc:'Маска из обсидиана',price:26000,theme:'shadow',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#71809d"/><stop offset=".4" stop-color="#242c47"/><stop offset="1" stop-color="#080d1c"/></linearGradient></defs><path d="M60 12 99 31 91 79 60 108 29 79 21 31Z" fill="url(#g5)" stroke="#8996b5" stroke-width="3"/><path d="m31 48 24 8-10 11Zm58 0-24 8 10 11Z" fill="#ff4eaa"/><path d="M43 82q17 12 34 0" fill="none" stroke="#a6b2d3" stroke-width="4" stroke-linecap="round"/><path d="M60 19v77" stroke="#d4ddf7" opacity=".28" stroke-width="2"/></svg>'},
+ {code:'cosmic',icon:'🪐',name:'Cosmic',desc:'Планета с кольцами',price:32000,theme:'cosmic',art:'<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="g6"><stop stop-color="#ffe4ff"/><stop offset=".45" stop-color="#b77cff"/><stop offset="1" stop-color="#4734a9"/></radialGradient></defs><ellipse cx="60" cy="64" rx="53" ry="19" transform="rotate(-24 60 64)" fill="none" stroke="#f8c9ff" stroke-width="8"/><circle cx="60" cy="57" r="31" fill="url(#g6)" stroke="#e6c7ff" stroke-width="3"/><path d="M37 47q24 16 46 1M34 64q26 17 52 1" fill="none" stroke="#fff" stroke-width="3" opacity=".35"/><ellipse cx="60" cy="64" rx="53" ry="19" transform="rotate(-24 60 64)" fill="none" stroke="#7de8ff" stroke-width="2" stroke-dasharray="4 5"/></svg>'}
+];
 async function loadPulseNFT(){
  if(!currentUser)return;
  const [wallet,nft]=await Promise.all([
@@ -543,15 +585,14 @@ async function loadPulseNFT(){
  if(wallet.error||nft.error){if(box)box.textContent='Не удалось загрузить NFT: '+(wallet.error?.message||nft.error?.message);return}
  $('starsBalance').textContent=owner?'∞ ⭐':Number(wallet.data?.balance||0).toLocaleString('ru-RU')+' ⭐';
  if(!box)return;
- const owned=new Map();
- (nft.data||[]).forEach(x=>owned.set(x.nft_code,(owned.get(x.nft_code)||0)+1));
+ const owned=new Map();(nft.data||[]).forEach(x=>owned.set(x.nft_code,(owned.get(x.nft_code)||0)+1));
  box.innerHTML='<div class="nft-grid">'+PULSE_NFTS.map(n=>{
   const count=owned.get(n.code)||0;
-  return '<div class="nft-preview nft-'+n.code+'"><div class="nft-art">'+n.icon+'</div><b>'+n.name+'</b><small class="muted">'+n.desc+'</small>'+
+  return '<div class="nft-preview nft-'+n.theme+'"><div class="nft-art">'+n.art+'</div><b>'+n.name+'</b><small class="muted">'+n.desc+'</small><span class="nft-price">'+n.price.toLocaleString('ru-RU')+' ⭐</span>'+
    (count?'<span class="pill">В коллекции ×'+count+'</span>':'')+
    '<div class="nft-actions">'+
-    (count?'':'<button class="btn small secondary" onclick="buyPulseNFT(\''+n.code+'\')">Купить себе · 10 000 ⭐</button>')+
-    '<button class="btn small" onclick="chooseNftGiftRecipient(\''+n.code+'\')">Подарить · 10 000 ⭐</button>'+
+    (count?'':'<button class="btn small secondary" onclick="buyPulseNFT(\''+n.code+'\')">Купить себе</button>')+
+    '<button class="btn small" onclick="chooseNftGiftRecipient(\''+n.code+'\')">Подарить за '+n.price.toLocaleString('ru-RU')+' ⭐</button>'+
     (count?'<button class="btn small secondary" data-transfer-nft="'+n.code+'">Передать свою NFT</button>':'')+
    '</div></div>';
  }).join('')+'</div>';
@@ -559,37 +600,19 @@ async function loadPulseNFT(){
 }
 async function buyPulseNFT(code){
  const n=PULSE_NFTS.find(x=>x.code===code);if(!n||!currentUser)return;
- openModal('<h3>'+n.icon+' Купить '+esc(n.name)+'?</h3><p class="muted">Карточка появится в твоей коллекции. Цена — 10 000 ⭐.</p><div class="inline-actions"><button class="btn" id="nftBuyConfirm">Купить за 10 000 ⭐</button><button class="btn secondary" onclick="closeModal()">Отмена</button></div>');
- $('nftBuyConfirm').onclick=async()=>{
-  const btn=$('nftBuyConfirm');btn.disabled=true;
-  try{const {data,error}=await supabase.rpc('pulse_buy_nft',{p_nft_code:code});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил покупку');await closeModal();await loadPulseNFT();await loadSnowflakeData();alert('NFT добавлена в коллекцию!')}
-  catch(e){btn.disabled=false;alert('Не удалось купить NFT: '+(e.message||'неизвестная ошибка'))}
- };
+ openModal('<div class="nft-gift-preview"><div class="nft-art">'+n.art+'</div><h3>Купить '+esc(n.name)+'?</h3><p class="muted">Карточка появится в твоей коллекции. Цена — '+n.price.toLocaleString('ru-RU')+' ⭐.</p></div><div class="inline-actions"><button class="btn" id="nftBuyConfirm">Купить за '+n.price.toLocaleString('ru-RU')+' ⭐</button><button class="btn secondary" onclick="closeModal()">Отмена</button></div>');
+ $('nftBuyConfirm').onclick=async()=>{const btn=$('nftBuyConfirm');btn.disabled=true;try{const {data,error}=await supabase.rpc('pulse_buy_nft',{p_nft_code:code});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил покупку');await closeModal();await loadPulseNFT();await loadSnowflakeData();alert('NFT добавлена в коллекцию!')}catch(e){btn.disabled=false;alert('Не удалось купить NFT: '+(e.message||'неизвестная ошибка'))}};
 }
 async function chooseNftGiftRecipient(code){
- if(!currentUser)return authDialog();
- const n=PULSE_NFTS.find(x=>x.code===code);if(!n)return;
- await loadProfilesDirectory();
- const people=[...profilesCache.values()].filter(p=>p.id!==currentUser.id);
- openModal('<div class="nft-gift-preview"><div>'+n.icon+'</div><h3>Подарить '+esc(n.name)+'</h3><p class="muted">Новая NFT будет куплена и отправлена выбранному человеку. Цена — 10 000 ⭐.</p></div><label>Подпись к подарку</label><textarea id="nftGiftCaption" class="field" maxlength="160" rows="2" placeholder="Напиши пожелание (необязательно)"></textarea><div class="directory-list" id="nftGiftPeople"></div>');
- const list=$('nftGiftPeople');
- if(!people.length){list.innerHTML='<div class="empty">Пока нет других пользователей.</div>';return}
- people.forEach(p=>{
-  const b=document.createElement('button');b.className='directory-person';
-  b.innerHTML=avatarMarkup(p)+'<span>'+esc([p.display_name,p.surname].filter(Boolean).join(' '))+' · @'+esc(p.username||'user')+'</span><b class="muted">Подарить</b>';
-  b.onclick=()=>sendPulseNFTGift(p.id,code);list.appendChild(b);
- });
+ if(!currentUser)return authDialog();const n=PULSE_NFTS.find(x=>x.code===code);if(!n)return;
+ await loadProfilesDirectory();const people=[...profilesCache.values()].filter(p=>p.id!==currentUser.id);
+ openModal('<div class="nft-gift-preview"><div class="nft-art">'+n.art+'</div><h3>Подарить '+esc(n.name)+'</h3><p class="muted">Новая NFT будет отправлена выбранному человеку. Цена — '+n.price.toLocaleString('ru-RU')+' ⭐.</p></div><label>Подпись к подарку</label><textarea id="nftGiftCaption" class="field" maxlength="160" rows="2" placeholder="Напиши пожелание (необязательно)"></textarea><div class="directory-list" id="nftGiftPeople"></div>');
+ const list=$('nftGiftPeople');if(!people.length){list.innerHTML='<div class="empty">Пока нет других пользователей.</div>';return}
+ people.forEach(p=>{const b=document.createElement('button');b.className='directory-person';b.innerHTML=avatarMarkup(p)+'<span>'+esc([p.display_name,p.surname].filter(Boolean).join(' '))+' · @'+esc(p.username||'user')+'</span><b class="muted">Подарить</b>';b.onclick=()=>sendPulseNFTGift(p.id,code);list.appendChild(b)});
 }
 async function sendPulseNFTGift(userId,code){
- const list=$('nftGiftPeople'),buttons=list?[...list.querySelectorAll('button')]:[];
- buttons.forEach(b=>b.disabled=true);
- try{
-  const p_caption=$('nftGiftCaption')?.value.trim()||'';
-  const {data,error}=await supabase.rpc('pulse_send_nft_gift',{target_user:userId,p_nft_code:code,p_caption});
-  if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил отправку NFT-подарка');
-  await closeModal();await loadPulseNFT();await loadSnowflakeData();
-  alert('NFT-подарок отправлен! Он появится в коллекции и истории получателя.');
- }catch(e){buttons.forEach(b=>b.disabled=false);console.error('PULSE NFT gift:',e);alert('Не удалось отправить NFT-подарок: '+(e.message||'неизвестная ошибка'))}
+ const list=$('nftGiftPeople'),buttons=list?[...list.querySelectorAll('button')]:[];buttons.forEach(b=>b.disabled=true);
+ try{const p_caption=$('nftGiftCaption')?.value.trim()||'';const {data,error}=await supabase.rpc('pulse_send_nft_gift',{target_user:userId,p_nft_code:code,p_caption});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил отправку NFT-подарка');await closeModal();await loadPulseNFT();await loadSnowflakeData();alert('NFT-подарок отправлен!')}catch(e){buttons.forEach(b=>b.disabled=false);console.error('PULSE NFT gift:',e);alert('Не удалось отправить NFT-подарок: '+(e.message||'неизвестная ошибка'))}
 }
 async function chooseNftRecipient(code){await loadProfilesDirectory();const people=[...profilesCache.values()].filter(p=>p.id!==currentUser.id);openModal('<h3>Передать NFT</h3><p class="muted">Твоя NFT перейдёт выбранному пользователю без покупки новой.</p><textarea id="nftCaptionInput" class="field" maxlength="160" rows="2" placeholder="Подпись к NFT"></textarea><div class="directory-list" id="nftPeople"></div>');const list=$('nftPeople');if(!people.length){list.textContent='Нет других пользователей.';return}people.forEach(p=>{const b=document.createElement('button');b.className='directory-person';b.innerHTML=avatarMarkup(p)+'<span>'+esc([p.display_name,p.surname].filter(Boolean).join(' '))+' · @'+esc(p.username||'user')+'</span>';b.onclick=()=>sendPulseNFT(p.id,code);list.appendChild(b)})}
 async function sendPulseNFT(userId,code){const list=$('nftPeople');const buttons=list?[...list.querySelectorAll('button')]:[];buttons.forEach(b=>b.disabled=true);try{const p_caption=$('nftCaptionInput')?.value.trim()||'';const {data,error}=await supabase.rpc('pulse_transfer_nft',{target_user:userId,p_nft_code:code,p_caption});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил передачу NFT');await closeModal();await loadPulseNFT();alert('NFT успешно передана!')}catch(e){buttons.forEach(b=>b.disabled=false);console.error('PULSE NFT transfer:',e);alert('Не удалось передать NFT: '+(e.message||'неизвестная ошибка'))}}
