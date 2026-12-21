@@ -499,7 +499,39 @@ async function chooseGiftRecipient(code){if(!currentUser)return authDialog();con
 function sendPulseGift(userId,code){const g=PULSE_GIFTS.find(x=>x.id===code);openModal('<h3>'+g.icon+' Подпись к подарку</h3><textarea id="giftCaptionInput" class="field" maxlength="160" rows="3" placeholder="Подпись (необязательно)"></textarea><div class="inline-actions"><button class="btn" id="giftConfirmBtn">Отправить</button><button class="btn secondary" onclick="closeModal()">Отмена</button></div>');$('giftConfirmBtn').onclick=()=>sendPulseGiftConfirm(userId,code)}async function sendPulseGiftConfirm(userId,code){try{const p_caption=$('giftCaptionInput')?.value.trim()||'';const {data,error}=await supabase.rpc('pulse_send_gift_and_chat',{target_user:userId,gift_code:code,p_caption});if(error)throw error;if(!data?.ok)throw new Error('Сервер не подтвердил отправку');await closeModal();await loadSnowflakeData();renderPulseGifts();showPulseToast('Подарок отправлен в личный чат')}catch(e){showPulseToast('Не удалось отправить подарок: '+e.message,true)}}
 
 
-function isPulseOwner(){return currentProfile?.role==='owner'}
+
+async function ensureOwnerTools(){
+ if(!isPulseOwner())return;
+ let panel=$('ownerTools');if(!panel){panel=document.createElement('div');panel.id='ownerTools';panel.className='card';panel.style.borderColor='#8d7548';panel.innerHTML='<div class="row"><b>🛡️ Панель владельца</b><span class="role-tag">Полный доступ</span></div><p class="muted" style="font-size:12px">Управление профилями, ролями и классами пользователей.</p><button class="btn" onclick="openOwnerPanel()">Управлять пользователями</button>';const stats=document.querySelector('#profile .profile-stats');if(stats)stats.before(panel);}
+}
+async function openOwnerPanel(){
+ if(!isPulseOwner())return showPulseToast('Нет доступа',true);
+ await loadProfilesDirectory();
+ const {data:classes,error}=await supabase.from('classes').select('id,name').order('name');
+ if(error)return showPulseToast('Не удалось загрузить классы: '+error.message,true);
+ window.pulseOwnerClasses=classes||[];
+ const people=[...profilesCache.values()].filter(p=>p.id!==currentUser.id).sort((a,b)=>(a.display_name||'').localeCompare(b.display_name||'','ru'));
+ if(!people.length)return showPulseToast('Пользователей пока нет');
+ openModal('<h3>🛡️ Управление пользователями</h3><label class="fieldlabel">Пользователь</label><select class="field" id="ownerTarget" onchange="renderOwnerEditor()">'+people.map(p=>'<option value="'+esc(p.id)+'">'+esc([p.display_name,p.surname].filter(Boolean).join(' ')+' · @'+(p.username||'user'))+'</option>').join('')+'</select><div id="ownerEditor"></div>');
+ renderOwnerEditor();
+}
+function renderOwnerEditor(){
+ const id=$('ownerTarget')?.value,p=profilesCache.get(id),box=$('ownerEditor');if(!p||!box)return;
+ const opts=(window.pulseOwnerClasses||[]).map(k=>'<option value="'+esc(k.id)+'" '+(p.class_id===k.id?'selected':'')+'>'+esc(k.name)+'</option>').join('');
+ box.innerHTML='<label class="fieldlabel">Имя</label><input id="ownerName" class="field" maxlength="60" value="'+esc(p.display_name||'')+'"><label class="fieldlabel">Фамилия</label><input id="ownerSurname" class="field" maxlength="60" value="'+esc(p.surname||'')+'"><label class="fieldlabel">Юзернейм</label><input id="ownerUsername" class="field" maxlength="20" value="'+esc(p.username||'')+'"><label class="fieldlabel">О себе</label><textarea id="ownerAbout" class="field" maxlength="300">'+esc(p.about||'')+'</textarea><label class="fieldlabel">Аватар (символ)</label><input id="ownerAvatar" class="field" maxlength="40" value="'+esc(p.avatar_id||'')+'"><label class="fieldlabel">Ссылка на фото аватара</label><input id="ownerAvatarUrl" class="field" value="'+esc(p.avatar_url||'')+'"><label class="fieldlabel">Тема профиля</label><select id="ownerTheme" class="field">'+['ocean','violet','rose','emerald','sunset','midnight'].map(v=>'<option '+((p.profile_theme||'ocean')===v?'selected':'')+' value="'+v+'">'+v+'</option>').join('')+'</select><label class="fieldlabel">Класс</label><select id="ownerClass" class="field"><option value="">Без класса</option>'+opts+'</select><label class="fieldlabel">Роль</label><select id="ownerRole" class="field">'+['student','teacher','admin'].map(v=>'<option value="'+v+'" '+((p.role||'student')===v?'selected':'')+'>'+({student:'Ученик',teacher:'Учитель',admin:'Администратор'}[v])+'</option>').join('')+'</select><div class="inline-actions"><button class="btn" onclick="saveOwnerProfile()">Сохранить изменения</button></div><p class="muted" style="font-size:11px">Можно менять профиль, роль и класс. Вход, пароль и личные данные авторизации остаются у владельца аккаунта.</p>';
+}
+async function saveOwnerProfile(){
+ if(!isPulseOwner())return;
+ const id=$('ownerTarget')?.value;if(!id)return;
+ const changes={display_name:$('ownerName').value.trim(),surname:$('ownerSurname').value.trim(),username:$('ownerUsername').value.trim().toLowerCase(),about:$('ownerAbout').value.trim(),avatar_id:$('ownerAvatar').value.trim(),avatar_url:$('ownerAvatarUrl').value.trim(),profile_theme:$('ownerTheme').value,class_id:$('ownerClass').value||null,role:$('ownerRole').value};
+ if(!changes.display_name)return showPulseToast('Имя не может быть пустым',true);
+ if(changes.username&&!/^[a-z0-9_]{3,20}$/.test(changes.username))return showPulseToast('Юзернейм: 3–20 латинских символов, цифр или _',true);
+ const {data,error}=await supabase.rpc('pulse_owner_update_profile',{target_user:id,changes});
+ if(error)return showPulseToast('Не удалось сохранить: '+error.message,true);
+ const updated={...profilesCache.get(id),...changes};profilesCache.set(id,updated);
+ await closeModal();showPulseToast('Профиль пользователя обновлён');
+}
+\nfunction isPulseOwner(){return currentProfile?.role==='owner'}
 function isPulseAdmin(){return currentProfile?.role==='admin'||currentProfile?.role==='owner'}
 function pulseRoleLabel(role){return role==='owner'?'Владелец PULSE':role==='admin'?'Администратор':role==='teacher'?'Учитель':'Ученик'}
 function pulseAvatar(profile){return profile?.avatar_id&&profile.avatar_id!=='default'?profile.avatar_id:(profile?.display_name||'У').charAt(0).toUpperCase()}
@@ -597,8 +629,8 @@ async function refreshAccount(){
   showStatus('аккаунт подключён · загружаю данные');$('profilePrivacy').textContent='Аккаунт подключён. Имя профиля хранится в школьной базе; класс назначает администратор.';$('profileAccountBtn').textContent='Управление аккаунтом';
   const {data,error}=await supabase.from('profiles').select('id,display_name,username,surname,about,avatar_id,avatar_url,class_id,role,created_at').eq('id',currentUser.id).maybeSingle();
   if(error){currentProfile=null;cloudReady=false;showNotice('Не удалось прочитать профиль Supabase: '+error.message+' Проверь, что выполнил SQL-файл настройки.',true);showStatus('ошибка таблицы profiles',true);$('chatStatus').textContent='Ошибка профиля';$('chatList').innerHTML='<div class="empty">Сначала настрой таблицы и права Supabase из файла supabase_setup.sql.</div>';renderSchedule();renderNews();return}
-  currentProfile=data;
-  if(!currentProfile){const displayName=currentUser.user_metadata?.display_name||currentUser.email?.split('@')[0]||'Ученик';const {error:insertError}=await supabase.from('profiles').insert({id:currentUser.id,display_name:displayName,role:'student',class_id:null});if(insertError){showNotice('Профиль ещё не создан: '+insertError.message,true);return}const retry=await supabase.from('profiles').select('id,display_name,username,surname,about,avatar_id,avatar_url,class_id,role,created_at').eq('id',currentUser.id).maybeSingle();if(retry.error)throw retry.error;currentProfile=retry.data}
+  currentProfile=data;\n  await ensureOwnerTools();
+  if(!currentProfile){const displayName=currentUser.user_metadata?.display_name||currentUser.email?.split('@')[0]||'Ученик';const {error:insertError}=await supabase.from('profiles').insert({id:currentUser.id,display_name:displayName,role:'student',class_id:null});if(insertError){showNotice('Профиль ещё не создан: '+insertError.message,true);return}const retry=await supabase.from('profiles').select('id,display_name,username,surname,about,avatar_id,avatar_url,class_id,role,created_at').eq('id',currentUser.id).maybeSingle();if(retry.error)throw retry.error;currentProfile=retry.data;await ensureOwnerTools()}
   const displayName=currentProfile?.display_name||'Ученик PULSE';$('profileName').textContent=[displayName,currentProfile?.surname].filter(Boolean).join(' ');$('profileAvatar').innerHTML=currentProfile.avatar_url?'<img class=\"avatar-photo\" src=\"'+esc(currentProfile.avatar_url)+'\">':esc(pulseAvatar(currentProfile));$('avatarPreview').src=currentProfile.avatar_url||'';$('avatarPreview').style.display=currentProfile.avatar_url?'block':'none';$('nameInput').value=displayName;$('usernameInput').value=currentProfile?.username||'';$('surnameInput').value=currentProfile?.surname||'';$('aboutInput').value=currentProfile?.about||'';$('profileTheme').value=currentProfile?.profile_theme||'ocean';$('profileCover').dataset.theme=currentProfile?.profile_theme||'ocean';$('avatarSelect').value=currentProfile?.avatar_id&&currentProfile.avatar_id!=='default'?currentProfile.avatar_id:'👤';$('rolePill').textContent=pulseRoleLabel(currentProfile?.role);
   if(currentProfile?.class_id){const {data:klass,error:classError}=await supabase.from('classes').select('name').eq('id',currentProfile.class_id).maybeSingle();currentClassName=!classError&&klass?.name?klass.name:'Класс назначен';}else currentClassName='Класс не назначен';
   $('classLabel').textContent=currentClassName;$('classPill').textContent=currentClassName;$('profileClass').textContent=currentClassName+' · '+pulseRoleLabel(currentProfile?.role);$('profileHandle').innerHTML='<i></i> @'+esc(currentProfile?.username||'user');$('profileCreated').textContent='В PULSE с '+(currentProfile?.created_at?new Date(currentProfile.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'—');$('addRoomBtn').style.display=isPulseAdmin()?'':'none';$('addNewsBtn').style.display=isPulseAdmin()?'':'none';$('newDirectBtn').style.display='';
