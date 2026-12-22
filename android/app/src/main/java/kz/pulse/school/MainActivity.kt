@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     companion object {
-        private const val PULSE_URL = "https://rampeydzh.github.io/pulse---school/"
+        private const val PULSE_URL = "https://rampeydzh.github.io/pulse---school/?v=20261222-fix-gray-screen"
         private const val PULSE_HOST = "rampeydzh.github.io"
         private const val CHANNEL_ID = "pulse_messages"
     }
