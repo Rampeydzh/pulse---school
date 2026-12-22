@@ -1159,3 +1159,33 @@ end;
 $function$;
 revoke all on function public.pulse_send_nft_gift(uuid,text,text) from public,anon;
 grant execute on function public.pulse_send_nft_gift(uuid,text,text) to authenticated;
+
+
+-- NFT gifts: create/open the direct chat, insert the collectible message, and return its room id.
+create or replace function public.pulse_send_nft_gift_and_chat(
+  target_user uuid,
+  p_nft_code text,
+  p_caption text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_result jsonb;
+  v_room uuid;
+  v_caption text := left(trim(coalesce(p_caption,'')),160);
+begin
+  if auth.uid() is null then raise exception 'Требуется вход в аккаунт'; end if;
+  if target_user is null or target_user = auth.uid() then raise exception 'Нельзя отправить подарок самому себе'; end if;
+  v_result := public.pulse_send_nft_gift(target_user, p_nft_code, v_caption);
+  v_room := public.pulse_create_direct_chat(target_user);
+  insert into public.messages(room_id,sender_id,body)
+  values(v_room,auth.uid(),'[[PULSE_NFT:'||p_nft_code||']]'||
+    case when v_caption<>'' then E'\\n'||v_caption else '' end);
+  return v_result || jsonb_build_object('room_id',v_room);
+end;
+$function$;
+revoke all on function public.pulse_send_nft_gift_and_chat(uuid,text,text) from public, anon;
+grant execute on function public.pulse_send_nft_gift_and_chat(uuid,text,text) to authenticated;
