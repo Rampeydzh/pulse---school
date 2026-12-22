@@ -523,7 +523,7 @@ function renderOwnerEditor(){
 async function saveOwnerProfile(){
  if(!isPulseOwner())return;
  const id=$('ownerTarget')?.value;if(!id)return;
- const changes={display_name:$('ownerName').value.trim(),surname:$('ownerSurname').value.trim(),username:$('ownerUsername').value.trim().toLowerCase(),about:$('ownerAbout').value.trim(),avatar_id:$('ownerAvatar').value.trim(),avatar_url:$('ownerAvatarUrl').value.trim(),profile_theme:$('ownerTheme').value,class_id:$('ownerClass').value||null,role:$('ownerRole').value};
+ const changes={display_name:$('ownerName').value.trim(),surname:$('ownerSurname').value.trim(),username:$('ownerUsername').value.trim().toLowerCase(),about:$('ownerAbout').value.trim(),avatar_id:$('ownerAvatar').value.trim(),avatar_url:$('ownerAvatarUrl').value.trim(),profile_theme:$('ownerTheme').value,class_id:$('ownerClass').value||null,role:$('ownerRole').value};if(!changes.avatar_url)delete changes.avatar_url;
  if(!changes.display_name)return showPulseToast('Имя не может быть пустым',true);
  if(changes.username&&!/^[a-z0-9_]{3,20}$/.test(changes.username))return showPulseToast('Юзернейм: 3–20 латинских символов, цифр или _',true);
  const {data,error}=await supabase.rpc('pulse_owner_update_profile',{target_user:id,changes});
