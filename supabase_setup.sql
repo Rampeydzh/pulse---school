@@ -1189,3 +1189,56 @@ end;
 $function$;
 revoke all on function public.pulse_send_nft_gift_and_chat(uuid,text,text) from public, anon;
 grant execute on function public.pulse_send_nft_gift_and_chat(uuid,text,text) to authenticated;
+
+
+-- Fix NFT transfers: preserve the original paid_stars value so the receiver
+-- satisfies pulse_nft_inventory_paid_stars_check (paid_stars must be >= 1).
+create or replace function public.pulse_transfer_nft(
+  target_user uuid,
+  p_nft_code text,
+  p_caption text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  v_uid uuid := auth.uid();
+  v_item_id bigint;
+  v_paid_stars integer;
+  v_caption text := left(trim(coalesce(p_caption, '')), 160);
+begin
+  if v_uid is null then raise exception 'Войди в аккаунт'; end if;
+  if target_user is null or target_user = v_uid then raise exception 'Нельзя отправить NFT самому себе'; end if;
+  if p_nft_code not in ('genesis','ice','neon','royal','shadow','cosmic') then
+    raise exception 'Неизвестная NFT-карточка';
+  end if;
+  if not exists(select 1 from public.profiles where id = target_user) then
+    raise exception 'Получатель не найден';
+  end if;
+
+  select id, paid_stars
+    into v_item_id, v_paid_stars
+    from public.pulse_nft_inventory
+   where user_id = v_uid and nft_code = p_nft_code
+   order by purchased_at, id
+   for update
+   limit 1;
+
+  if v_item_id is null then raise exception 'Этой NFT нет в твоей коллекции'; end if;
+
+  delete from public.pulse_nft_inventory where id = v_item_id;
+
+  insert into public.pulse_nft_inventory(user_id, nft_code, paid_stars)
+  values(target_user, p_nft_code, greatest(coalesce(v_paid_stars, 1), 1));
+
+  insert into public.pulse_nft_transfers(sender_id, recipient_id, nft_code, caption, paid_stars)
+  values(v_uid, target_user, p_nft_code, v_caption, greatest(coalesce(v_paid_stars, 1), 1));
+
+  return jsonb_build_object('ok', true, 'nft_code', p_nft_code, 'recipient_id', target_user);
+end;
+$function$;
+
+revoke all on function public.pulse_transfer_nft(uuid, text, text) from public, anon;
+grant execute on function public.pulse_transfer_nft(uuid, text, text) to authenticated;
