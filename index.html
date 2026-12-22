@@ -430,6 +430,22 @@ body{background:#132430!important;color:#edf4ed}
 .chat-card-kicker{font:700 10px 'Patrick Hand',cursive;letter-spacing:2px;color:#b9d8ee}.chat-card-sub{font:14px 'Patrick Hand',cursive;color:#c0d1df}.nft-chat-likeyou{background:radial-gradient(circle at 50% 30%,#82476e,#34213e 72%)!important;border-color:#e88ab8!important}
 .nft-grid{gap:13px!important}.nft-preview{min-height:255px!important;padding:14px 11px 16px!important;border-radius:25px!important;background:linear-gradient(155deg,#253b53,#172638)!important;box-shadow:0 8px 20px #06111b44!important}.nft-preview .nft-art{width:100%;height:145px;display:grid;place-items:center;border-radius:21px;background:radial-gradient(circle at 50% 45%,#ffffff24,transparent 65%),linear-gradient(145deg,#344d69,#1c2d43);overflow:hidden}.nft-preview .nft-art svg{width:100%;height:100%;max-height:145px;filter:drop-shadow(0 7px 9px #0005)}.nft-preview b{font:700 22px 'Caveat','Segoe Print',cursive!important;color:#f6f8ff}.nft-preview .nft-actions button{border-radius:999px!important}.nft-likeyou{background:linear-gradient(155deg,#623e60,#33243f)!important;border-color:#d47aa7!important}.nft-likeyou .nft-art{background:radial-gradient(circle at 50% 45%,#ff9dc344,transparent 67%),linear-gradient(145deg,#75456b,#432d4b)}.message-delete{margin-left:8px;border:0;background:transparent;color:#ffb3b3;font:13px 'Patrick Hand',cursive;padding:3px 8px;border-radius:12px}.profile-gift-row.sent{background:#ffffff08;border-radius:18px;padding:7px 10px}
 </style>
+<style>
+#appStatus{display:none!important}
+.tg-profile-cover{border:1px solid #36546b;border-radius:22px;padding:20px;background:linear-gradient(135deg,#24516b,#18374d 58%,#203d57);margin-bottom:12px}
+.tg-profile-main{display:flex;align-items:center;gap:15px;min-width:0}
+.tg-profile-avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(145deg,#4b91c0,#5965a8);display:grid;place-items:center;overflow:hidden;flex:none;font-size:35px;font-weight:700;border:3px solid #ffffff24}
+.tg-profile-avatar .avatar-photo{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.tg-profile-name{min-width:0}.tg-profile-name h2{font-size:22px;margin:0 0 3px;overflow-wrap:anywhere}.tg-profile-name span{color:#c3d9e8;font-size:14px}.tg-profile-name small{display:block;color:#a9c0d0;margin-top:4px}
+.tg-profile-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.tg-action{min-width:0;border:1px solid #ffffff18;border-radius:14px;padding:10px 5px;background:#ffffff0d;color:#e8f5ff;font-size:12px}.tg-action span{display:block;font-size:20px;margin-bottom:3px}
+.tg-profile-details{background:#172633;border:1px solid #2b4050;border-radius:18px;padding:4px 16px;margin-bottom:12px}
+.tg-detail{padding:12px 0;border-bottom:1px solid #2a3d4d}.tg-detail:last-child{border-bottom:0}.tg-detail small{color:#91a8bb}.tg-detail p{margin:3px 0 0;overflow-wrap:anywhere}
+.tg-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.tg-editor-head h3{margin:0}
+.tg-photo-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}.tg-photo-row .muted{font-size:11px}
+#profile .gift-info,#profile .nft-card{background:#172633;border-color:#2b4050}
+#profile .gift-shop{grid-template-columns:repeat(2,minmax(0,1fr))}
+
 </head>
 <body>
 <div class="app">
@@ -836,19 +852,3 @@ if('serviceWorker' in navigator){window.addEventListener('load',async()=>{try{co
 </script>
 </body>
 </html>
-<style>
-#appStatus{display:none!important}
-.tg-profile-cover{border:1px solid #36546b;border-radius:22px;padding:20px;background:linear-gradient(135deg,#24516b,#18374d 58%,#203d57);margin-bottom:12px}
-.tg-profile-main{display:flex;align-items:center;gap:15px;min-width:0}
-.tg-profile-avatar{width:88px;height:88px;border-radius:50%;background:linear-gradient(145deg,#4b91c0,#5965a8);display:grid;place-items:center;overflow:hidden;flex:none;font-size:35px;font-weight:700;border:3px solid #ffffff24}
-.tg-profile-avatar .avatar-photo{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.tg-profile-name{min-width:0}.tg-profile-name h2{font-size:22px;margin:0 0 3px;overflow-wrap:anywhere}.tg-profile-name span{color:#c3d9e8;font-size:14px}.tg-profile-name small{display:block;color:#a9c0d0;margin-top:4px}
-.tg-profile-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
-.tg-action{min-width:0;border:1px solid #ffffff18;border-radius:14px;padding:10px 5px;background:#ffffff0d;color:#e8f5ff;font-size:12px}.tg-action span{display:block;font-size:20px;margin-bottom:3px}
-.tg-profile-details{background:#172633;border:1px solid #2b4050;border-radius:18px;padding:4px 16px;margin-bottom:12px}
-.tg-detail{padding:12px 0;border-bottom:1px solid #2a3d4d}.tg-detail:last-child{border-bottom:0}.tg-detail small{color:#91a8bb}.tg-detail p{margin:3px 0 0;overflow-wrap:anywhere}
-.tg-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.tg-editor-head h3{margin:0}
-.tg-photo-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}.tg-photo-row .muted{font-size:11px}
-#profile .gift-info,#profile .nft-card{background:#172633;border-color:#2b4050}
-#profile .gift-shop{grid-template-columns:repeat(2,minmax(0,1fr))}
-</style>
