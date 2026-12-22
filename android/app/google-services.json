@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "683494725445",
+    "project_id": "pulse-2796b",
+    "storage_bucket": "pulse-2796b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:683494725445:android:7bded438a60e4a484b102c",
+        "android_client_info": {
+          "package_name": "kz.pulse.school"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCV78Pwhei4jmaF5YGn3XykR7i_M-SUUs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
