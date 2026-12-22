@@ -3,6 +3,7 @@ package kz.pulse.school
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -30,6 +32,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var offlineView: TextView
     private var fcmToken: String? = null
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+
+    private val avatarPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            filePathCallback?.onReceiveValue(uri?.let { arrayOf(it) })
+            filePathCallback = null
+        }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -64,7 +73,7 @@ class MainActivity : AppCompatActivity() {
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
             allowFileAccess = false
-            allowContentAccess = false
+            allowContentAccess = true
             safeBrowsingEnabled = true
             userAgentString = "$userAgentString PULSEAndroidApp/1.1"
         }
@@ -72,7 +81,24 @@ class MainActivity : AppCompatActivity() {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, false)
         }
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?
+            ): Boolean {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = callback
+                return try {
+                    avatarPickerLauncher.launch("image/*")
+                    true
+                } catch (_: Exception) {
+                    filePathCallback?.onReceiveValue(null)
+                    filePathCallback = null
+                    false
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -194,6 +220,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         webView.apply {
             stopLoading()
+            filePathCallback?.onReceiveValue(null)
+            filePathCallback = null
             webChromeClient = null
             webViewClient = WebViewClient()
             destroy()
